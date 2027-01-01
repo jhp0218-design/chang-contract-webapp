@@ -1386,7 +1386,7 @@
         return {
           id: e.id, date: e.date, branch: e.branch, staff: e.staff, victim: e.victim,
           kind: e.kind, route: e.route, detail: e.detail, contract: e.contract,
-          note: e.note, cancelled: !!e.cancelled, weight: weightOf(e)
+          note: e.note, cancelled: !!e.cancelled, weight: weightOf(e), routeText: genString(e)
         };
       }),
       report: buildReport(info.list),
