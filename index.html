@@ -1414,6 +1414,7 @@
       am: normSpace(state.draft.schedule.am), pm: normSpace(state.draft.schedule.pm), note: normSpace(state.draft.schedule.note)
     };
     var hasSched = !!(sch.am || sch.pm || sch.note);
+    var hadSched = !!lsGet('sched_' + date);
     var hasContract = !!victim;
 
     var missingLead = leadRows.filter(function (l) { return !normSpace(l.victim); }).length;
@@ -1421,7 +1422,7 @@
 
     if (ok && missingLead) { showFormErr('Ⅱ. 영업 사건 ' + (missingLead === 1 ? '한 건' : missingLead + '건') + '에 재해자명이 비어 있습니다.'); ok = false; }
     if (ok && missingUnder) { showFormErr('Ⅳ. 수치미달 ' + (missingUnder === 1 ? '한 건' : missingUnder + '건') + '에 재해자명이 비어 있습니다.'); ok = false; }
-    if (ok && !hasContract && !hasSched && !leadRows.length && !underRows.length) {
+    if (ok && !hasContract && !hasSched && !hadSched && !leadRows.length && !underRows.length) {
       showFormErr('입력된 내용이 없습니다. Ⅰ~Ⅳ 중 하나 이상 입력해 주세요.'); ok = false;
     }
 
