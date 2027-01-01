@@ -1513,7 +1513,7 @@
       if (outCard.scrollIntoView) outCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
       try { outCard.focus({ preventScroll: true }); } catch (e) {}
     }
-    announce('저장했습니다. 보고문이 생성되었습니다.');
+    announce(outCard.hidden ? '저장했습니다.' : '저장했습니다. 보고문이 생성되었습니다.');
   }
 
   /* ---------- summary ---------- */
