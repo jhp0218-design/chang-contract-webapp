@@ -1,0 +1,1515 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<title>계약 입력 &amp; 보고문 생성기</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  :root {
+    color-scheme: light dark;
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F3F4F6;
+    --text: #111214;
+    --quiet: #6B7078;
+    --faint: #9AA0A8;
+    --key: #000000;
+    --on-key: #FFFFFF;
+    --red: #B3261E;
+    --amber: #8A5200;
+    --green: #0F6B3F;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgb(255 255 255 / .07);
+      --text: #F4F5F7;
+      --quiet: #B6BAC4;
+      --faint: #7E8490;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --red: #FF8A80;
+      --amber: #FBBF24;
+      --green: #4ADE80;
+    }
+  }
+
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    font-size: 15px;
+    line-height: 1.45;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-font-smoothing: antialiased;
+  }
+  button { cursor: pointer; }
+  [hidden] { display: none !important; }
+  button:focus-visible, summary:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+
+  .sr-only {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+  }
+  .glyph { width: 20px; height: 20px; display: block; flex: 0 0 auto; }
+
+  .wrap {
+    max-width: 660px;
+    margin: 0 auto;
+    padding: 14px 14px calc(34px + env(safe-area-inset-bottom));
+  }
+  .top { padding: 8px 4px 16px; }
+  .top h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
+  .top-sub { margin: 4px 0 0; font-size: 13px; color: var(--quiet); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .layout > *, .side > * { min-width: 0; }
+
+  .card { background: var(--card); border-radius: 20px; padding: 18px 16px; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
+  .card-head h2 { margin: 0; font-size: 17px; font-weight: 700; letter-spacing: -0.01em; }
+  .q { font-size: 13px; color: var(--quiet); font-weight: 500; }
+  .note { margin: 10px 0 0; font-size: 12.5px; color: var(--quiet); }
+
+  /* segmented control */
+  .seg { display: inline-flex; background: var(--fill); border-radius: 999px; padding: 3px; gap: 2px; }
+  .seg-btn {
+    appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: var(--text);
+    border-radius: 999px; min-height: 44px; padding: 0 12px;
+    display: inline-flex; align-items: center; gap: 4px;
+    font-size: 13.5px; font-weight: 600;
+    transition: transform .12s ease-out, background-color .15s ease-out;
+  }
+  .seg-btn:active { transform: scale(.97); }
+  .seg-btn[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
+  .seg-n { font-weight: 500; font-size: 12.5px; opacity: .62; }
+
+  /* summary */
+  .sum-main { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 14px; }
+  .sum-cap { font-size: 13px; color: var(--quiet); }
+  .sum-num { font-size: 36px; font-weight: 800; line-height: 1.05; letter-spacing: -0.02em; margin-top: 2px; }
+  .sum-num .unit { font-size: 60%; font-weight: 600; color: var(--quiet); margin-left: 3px; }
+  .sum-side { display: grid; gap: 2px; text-align: right; font-size: 13px; color: var(--quiet); padding-bottom: 4px; white-space: nowrap; }
+  .sum-side b { color: var(--text); font-weight: 600; }
+  .cats-lab { margin: 14px 0 0; font-size: 12.5px; color: var(--quiet); }
+  .cats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; margin-top: 6px; }
+  .cat { background: var(--fill); border-radius: 12px; padding: 8px 10px 9px; display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+  .cat-l { font-size: 12px; color: var(--quiet); white-space: nowrap; }
+  .cat-v { font-size: 15px; font-weight: 600; }
+  .cat-v.zero { color: var(--faint); font-weight: 500; }
+
+  /* fields */
+  .grid2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .lab { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--quiet); }
+  .opt { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--faint); }
+  input[type="text"], input[type="date"], select {
+    width: 100%; min-width: 0; min-height: 44px; border: 0; border-radius: 12px;
+    background: var(--fill); color: var(--text);
+    padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.4;
+    appearance: none; -webkit-appearance: none; outline: none;
+    transition: box-shadow .12s ease-out;
+  }
+  input::placeholder { color: var(--faint); opacity: 1; }
+  input:focus, select:focus { box-shadow: inset 0 0 0 2px var(--key); }
+  input:disabled { opacity: .45; }
+  .sel-wrap { position: relative; display: block; min-width: 0; }
+  .sel-wrap select { padding-right: 34px; text-overflow: ellipsis; }
+  .sel-ico { position: absolute; right: 10px; top: 50%; margin-top: -10px; pointer-events: none; color: var(--quiet); }
+  .err { margin: 0; font-size: 12px; font-weight: 600; color: var(--red); }
+
+  /* form / cases */
+  .form-top { display: grid; gap: 10px; margin-top: 14px; }
+  .cases-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 20px 0 2px; }
+  .cases-head h3 { margin: 0; font-size: 15px; font-weight: 700; }
+  .cases-head .q { font-weight: 500; color: var(--quiet); font-size: 12.5px; }
+  .case { display: grid; gap: 10px; padding: 12px 0 4px; }
+  .case + .case { margin-top: 8px; padding-top: 14px; }
+  .case-head { display: flex; align-items: center; justify-content: space-between; min-height: 30px; }
+  .case-no { font-size: 13px; font-weight: 700; color: var(--quiet); }
+  .icon-btn {
+    appearance: none; -webkit-appearance: none; border: 0; background: var(--fill); color: var(--quiet);
+    width: 44px; height: 44px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center;
+    margin: -7px -4px -7px 0;
+    transition: transform .12s ease-out;
+  }
+  .icon-btn:active { transform: scale(.97); }
+  .route-hint { margin: -4px 0 0; font-size: 12.5px; color: var(--quiet); }
+  .preview {
+    display: flex; align-items: center; flex-wrap: wrap; gap: 2px 8px;
+    background: var(--fill); border-radius: 12px; padding: 10px 12px;
+    font-size: 13.5px; line-height: 1.4; min-width: 0;
+  }
+  .preview-str { font-weight: 700; overflow-wrap: anywhere; }
+  .preview-wt { font-weight: 600; color: var(--text); white-space: nowrap; }
+  .preview-wt.is-zero { color: var(--faint); font-weight: 500; }
+
+  /* buttons */
+  .btn {
+    appearance: none; -webkit-appearance: none; border: 0; border-radius: 12px;
+    min-height: 44px; padding: 0 16px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    font-size: 15px; font-weight: 600;
+    transition: transform .12s ease-out;
+  }
+  .btn:active { transform: scale(.97); }
+  .btn-primary { width: 100%; min-height: 52px; margin-top: 16px; background: var(--key); color: var(--on-key); font-size: 16.5px; }
+  .btn-ghost { width: 100%; margin-top: 10px; background: var(--fill); color: var(--text); font-size: 14.5px; }
+  .btn[disabled] { opacity: .45; }
+  .btn-send { width: 100%; margin-top: 12px; background: #0F7FC4; color: #FFFFFF; font-size: 15px; }
+  .tg-note { margin-top: 6px; }
+
+  .chip {
+    appearance: none; -webkit-appearance: none; border: 0; background: var(--fill); color: var(--text);
+    border-radius: 999px; min-height: 44px; padding: 0 14px;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13.5px; font-weight: 600; white-space: nowrap;
+    transition: transform .12s ease-out;
+  }
+  .chip:active { transform: scale(.97); }
+  .chip .glyph { width: 17px; height: 17px; }
+  .chip.is-on { background: var(--key); color: var(--on-key); }
+  .chip.danger { color: var(--red); }
+
+  .btn-copy {
+    appearance: none; -webkit-appearance: none; border: 0; background: var(--fill); color: var(--text);
+    border-radius: 999px; min-height: 44px; padding: 0 16px;
+    display: inline-flex; align-items: center; gap: 5px;
+    font-size: 13.5px; font-weight: 600; white-space: nowrap;
+    transition: transform .12s ease-out, color .15s ease-out;
+  }
+  .btn-copy:active { transform: scale(.97); }
+  .btn-copy .glyph { display: none; width: 17px; height: 17px; color: var(--green); }
+  .btn-copy.is-copied { color: var(--green); }
+  .btn-copy.is-copied .glyph { display: block; }
+
+  /* guide */
+  details.guide { margin-top: 18px; background: var(--fill); border-radius: 12px; padding: 0 14px; }
+  details.guide summary {
+    min-height: 44px; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    font-size: 13.5px; font-weight: 600; cursor: pointer; list-style: none;
+  }
+  details.guide summary::-webkit-details-marker { display: none; }
+  details.guide summary .glyph { color: var(--quiet); transition: transform .15s ease-out; }
+  details.guide[open] summary .glyph { transform: rotate(180deg); }
+  .guide-body { padding: 2px 0 14px; font-size: 13px; line-height: 1.55; }
+  .guide-body h4 { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 6px; margin: 10px 0 2px; font-size: 13px; font-weight: 700; }
+  .guide-body h4 span { font-size: 12px; font-weight: 500; color: var(--quiet); }
+  .guide-body ul { margin: 0; padding-left: 16px; }
+  .guide-body li { margin: 1px 0; }
+  .guide-body .ex { margin: 2px 0 0; font-size: 12.5px; color: var(--quiet); overflow-wrap: anywhere; }
+
+  /* output */
+  #outputCard { scroll-margin-top: 12px; }
+  .out-block { margin-top: 16px; }
+  .out-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 10px; margin-bottom: 8px; flex-wrap: wrap; }
+  .out-head h3 { margin: 0; font-size: 14px; font-weight: 700; }
+  textarea.out-text {
+    display: block; width: 100%; border: 0; border-radius: 12px; background: var(--fill); color: var(--text);
+    padding: 11px 12px; font: inherit; font-size: 13.5px; line-height: 1.55;
+    resize: none; overflow: hidden; outline: none; min-height: 44px;
+    transition: box-shadow .12s ease-out;
+  }
+  textarea.out-text:focus { box-shadow: inset 0 0 0 2px var(--key); }
+  #outTsv { overflow-x: auto; white-space: pre; }
+
+  /* list */
+  .list-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+  .list-actions .btn-ghost { width: auto; margin-top: 0; border-radius: 999px; padding: 0 16px; font-size: 13.5px; }
+  .empty { margin: 16px 0 2px; font-size: 13.5px; color: var(--quiet); }
+  .item { display: grid; gap: 3px; padding: 16px 0 4px; }
+  .item + .item { margin-top: 8px; }
+  .item-top { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; }
+  .item-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 2px 8px; min-width: 0; }
+  .item-victim { font-size: 16px; font-weight: 700; }
+  .item-victim.struck { text-decoration: line-through; color: var(--quiet); }
+  .item-kind { font-size: 13px; font-weight: 500; color: var(--quiet); }
+  .item-wt { font-size: 15px; font-weight: 700; white-space: nowrap; }
+  .item-wt.zero { color: var(--faint); font-weight: 500; }
+  .item-route { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+  .item-meta, .item-extra { font-size: 12.5px; color: var(--quiet); overflow-wrap: anywhere; }
+  .item-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tag { font-size: 11.5px; font-weight: 700; white-space: nowrap; }
+  .tag-amber { color: var(--amber); }
+  .tag-red { color: var(--red); }
+  .confirm { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; margin-top: 8px; font-size: 13px; color: var(--quiet); }
+  .fallback { margin-top: 12px; }
+  .edit { display: grid; gap: 10px; margin-top: 10px; padding-top: 2px; }
+  .edit .preview { margin-top: 2px; }
+
+  @media (min-width: 920px) {
+    .wrap { max-width: 1080px; padding: 22px 24px calc(40px + env(safe-area-inset-bottom)); }
+    .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .summary { grid-column: 1 / -1; }
+    .cats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+    .card { padding: 22px 22px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>계약 입력 &amp; 보고문 생성기</h1>
+    <p class="top-sub">노무법인 창 영업본부 · 오늘 <span id="topToday"></span></p>
+  </header>
+
+  <div class="layout">
+    <!-- 집계 개요 -->
+    <section class="card summary" aria-labelledby="summaryTitle">
+      <div class="card-head">
+        <h2 id="summaryTitle">집계 개요</h2>
+        <div class="seg" id="periodSeg" role="group" aria-label="집계 기간">
+          <button type="button" class="seg-btn" aria-pressed="false" data-period="today">오늘 <span class="seg-n">0</span></button>
+          <button type="button" class="seg-btn" aria-pressed="false" data-period="month">이번 달 <span class="seg-n">0</span></button>
+          <button type="button" class="seg-btn" aria-pressed="false" data-period="all">전체 <span class="seg-n">0</span></button>
+        </div>
+      </div>
+      <div class="sum-main">
+        <div>
+          <div class="sum-cap">인정 영업건수</div>
+          <div class="sum-num"><span id="sumWeight">0.0</span><span class="unit">건</span></div>
+        </div>
+        <div class="sum-side">
+          <div>총 사건 <b id="sumTotal">0</b>건</div>
+          <div>파기 <b id="sumCancelled">0</b>건</div>
+        </div>
+      </div>
+      <p class="note">영업·공동인계영업만 인정 · 일반 진폐 0.5건 / 진폐상향 1.0건</p>
+      <p class="cats-lab">사건구분별 인정건수</p>
+      <div class="cats" id="sumCats" aria-label="사건구분별 인정건수"></div>
+      <p class="note" id="sumSampleNote" hidden></p>
+    </section>
+
+    <!-- 계약 입력 -->
+    <section class="card form" aria-labelledby="formTitle">
+      <div class="card-head">
+        <h2 id="formTitle">계약 입력</h2>
+        <span class="q" id="draftTotal">인정 0.0건</span>
+      </div>
+
+      <div class="form-top">
+        <div class="grid2">
+          <label class="field">
+            <span class="lab">지사</span>
+            <span class="sel-wrap">
+              <select id="fBranch">
+                <option value="서울">서울</option>
+                <option value="포항">포항</option>
+                <option value="강원">강원</option>
+                <option value="울산">울산</option>
+                <option value="부산">부산</option>
+                <option value="인천">인천</option>
+              </select>
+              <svg class="glyph sel-ico" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+            </span>
+          </label>
+          <label class="field">
+            <span class="lab">담당자</span>
+            <input id="fStaff" type="text" placeholder="예: 홍길동" autocomplete="name">
+            <span class="err" id="errStaff" hidden></span>
+          </label>
+          <label class="field">
+            <span class="lab">보고일</span>
+            <input id="fDate" type="date">
+          </label>
+          <label class="field">
+            <span class="lab">재해자명</span>
+            <input id="fVictim" type="text" placeholder="예: 김OO" autocomplete="off">
+            <span class="err" id="errVictim" hidden></span>
+          </label>
+        </div>
+      </div>
+
+      <div class="cases-head">
+        <h3>사건 목록</h3>
+        <span class="q">같은 재해자 2·3건은 + 사건 추가</span>
+      </div>
+      <div id="cases"></div>
+
+      <button type="button" class="btn btn-ghost" id="addCaseBtn">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>사건 추가
+      </button>
+      <button type="button" class="btn btn-primary" id="saveBtn">저장 &amp; 보고문 생성</button>
+
+      <details class="guide">
+        <summary>
+          <span>수임경로가이드 · 공식 분류 보기</span>
+          <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
+        </summary>
+        <div class="guide-body">
+          <h4>영업 <span>인정 1.0건 · 일반 진폐 0.5건 · 진폐상향 1.0건</span></h4>
+          <ul>
+            <li>병원·복지관 등 현장영업</li>
+            <li>영업한 재해자의 지인·동료 소개</li>
+            <li>영업한 기존재해자 추가계약</li>
+            <li>영업 외 경로(사무실·임직원소개·인수인계)로 수임한 재해자의 지인·동료 소개</li>
+          </ul>
+          <p class="ex">표기: 영업(○○대병원) · 영업(홍길동 소개) · 영업(기존재해자)</p>
+
+          <h4>사무실 <span>인정 0.0건</span></h4>
+          <ul>
+            <li>간판·현수막 등 공식 홍보채널을 통한 전화·방문상담</li>
+            <li>사무실 상담경로로 수임한 기존재해자 추가계약</li>
+          </ul>
+          <p class="ex">표기: 사무실(간판) · 사무실(현수막, 기존재해자)</p>
+
+          <h4>공동진행 <span>공동인계영업만 1.0건 · 나머지 0.0건</span></h4>
+          <ul>
+            <li>[인계자] 임직원이 기존 고객·영업 건을 다른 임직원에게 인계</li>
+            <li>[인수자] 인계받은 직원</li>
+          </ul>
+          <p class="ex">[인계자] 홍길동 - 공동인계영업(○○대병원) · 홍길동 - 공동인계사무실(현수막)<br>[인수자] 김OO - 공동인수(홍길동)</p>
+
+          <h4>인수인계 <span>인정 0.0건</span></h4>
+          <ul>
+            <li>퇴직자(인계자)의 사건을 재직자(인수자)가 인수</li>
+          </ul>
+          <p class="ex">표기: 인수(퇴직자명) · 인수서류(퇴직자명)</p>
+
+          <h4>파기 <span>인정 0.0건</span></h4>
+          <ul>
+            <li>계약 파기·취소 (재해자명(파기)로 표기)</li>
+          </ul>
+          <p class="ex">표기: 김OO(파기)</p>
+        </div>
+      </details>
+    </section>
+
+    <div class="side">
+      <!-- 보고문 -->
+      <section class="card output" id="outputCard" hidden tabindex="-1" aria-labelledby="outTitle">
+        <div class="card-head">
+          <h2 id="outTitle">보고문</h2>
+          <span class="q" id="outMeta"></span>
+        </div>
+        <button type="button" class="btn btn-send" id="tgSendBtn" hidden>
+          <span data-label>텔레그램으로 전송</span>
+        </button>
+        <p class="note tg-note" id="tgSendNote" hidden>위 계약을 이 봇으로 보내 자동 기록합니다. (자동 기록 연결 전에는 복사 버튼을 사용해 주세요)</p>
+        <div class="out-block">
+          <div class="out-head">
+            <h3>다우오피스 일일보고 텍스트</h3>
+            <button type="button" class="btn-copy" data-copy="report">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
+            </button>
+          </div>
+          <textarea id="outReport" class="out-text" readonly rows="3" spellcheck="false" aria-label="다우오피스 일일보고 텍스트"></textarea>
+        </div>
+        <div class="out-block">
+          <div class="out-head">
+            <h3>엑셀 붙여넣기 (TSV · 탭 구분)</h3>
+            <button type="button" class="btn-copy" data-copy="tsv">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
+            </button>
+          </div>
+          <p class="note" style="margin-top:0; margin-bottom:6px">열 순서: 연번 · 재해자명 · 사건구분 · 수임경로 · 계약조건 · 직업력 · 진단내용 · 특이사항 · 요청사항</p>
+          <textarea id="outTsv" class="out-text" readonly rows="2" wrap="off" spellcheck="false" aria-label="엑셀 붙여넣기용 TSV 행"></textarea>
+        </div>
+      </section>
+
+      <!-- 저장된 계약 -->
+      <section class="card listcard" aria-labelledby="listTitle">
+        <div class="card-head">
+          <h2 id="listTitle">저장된 계약</h2>
+          <span class="q" id="listCount">0건</span>
+        </div>
+        <div class="list-actions">
+          <button type="button" class="btn btn-ghost" id="copyAllBtn">
+            <svg class="glyph" aria-hidden="true"><use href="#glyph-download"></use></svg><span data-label>전체 엑셀 복사 (TSV)</span>
+          </button>
+          <button type="button" class="btn btn-ghost" id="clearSamplesBtn" hidden>예시 지우기</button>
+        </div>
+        <div id="list"></div>
+        <div class="fallback" id="copyFallback" hidden>
+          <p class="note">자동 복사가 안 되는 화면입니다. 아래 텍스트를 길게 눌러 복사해 주세요.</p>
+          <textarea id="copyFallbackText" class="out-text" readonly wrap="off" spellcheck="false" aria-label="전체 엑셀 붙여넣기용 TSV"></textarea>
+        </div>
+      </section>
+    </div>
+  </div>
+</div>
+<div id="live" class="sr-only" role="status" aria-live="polite"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  /* ==== LOGIC:START ==== */
+  var BRANCHES = ['서울', '포항', '강원', '울산', '부산', '인천'];
+
+  var KIND_LIST = [
+    '난청', 'COPD', '진폐', '진폐상향', '간폐/특폐',
+    '근골(어깨)', '근골(허리)', '근골(무릎)', '근골(수부)',
+    '폐암', '암', '뇌심', '유족', '임금정정', '일반산재', '미지급보험급여'
+  ];
+
+  var KIND_GROUP = {
+    '난청': '난청', 'COPD': 'COPD', '진폐': '진폐', '진폐상향': '진폐',
+    '간폐/특폐': '기타', '근골(어깨)': '근골', '근골(허리)': '근골', '근골(무릎)': '근골', '근골(수부)': '근골',
+    '폐암': '암', '암': '암', '뇌심': '기타', '유족': '유족', '임금정정': '기타', '일반산재': '기타',
+    '미지급보험급여': '기타'
+  };
+
+  var GROUP_ORDER = ['난청', 'COPD', '진폐', '근골', '암', '유족', '기타'];
+
+  var ROUTES = {
+    sales: {
+      label: '영업', counted: true,
+      placeholder: '예: ○○대병원 / 홍길동 소개 / 기존재해자',
+      hint: '현장영업·소개·기존재해자 추가계약 · 인정 1.0건 (일반 진폐 0.5건, 진폐상향 1.0건)'
+    },
+    jointSales: {
+      label: '공동인계영업', counted: true,
+      placeholder: '예: ○○대병원 (인계한 영업 건 내용)',
+      hint: '공동진행 [인계자] 영업 건 · 인정 1.0건 (일반 진폐 0.5건, 진폐상향 1.0건)'
+    },
+    jointOffice: {
+      label: '공동인계사무실', counted: false,
+      placeholder: '예: 현수막 / 간판',
+      hint: '공동진행 [인계자] 사무실 건 · 인정 0.0건'
+    },
+    jointTake: {
+      label: '공동인수', counted: false,
+      placeholder: '예: 홍길동 (인계자 성함)',
+      hint: '공동진행 [인수자] · 인정 0.0건'
+    },
+    office: {
+      label: '사무실', counted: false,
+      placeholder: '예: 간판 / 현수막 / 기존재해자',
+      hint: '간판·현수막 등 홍보채널 / 사무실 기존재해자 · 인정 0.0건'
+    },
+    takeover: {
+      label: '인수인계', counted: false,
+      placeholder: '예: 홍길동 (퇴직자명) · 서류 인수는 "인수서류 홍길동"',
+      hint: '퇴직자 사건 인수 · 인정 0.0건'
+    },
+    discard: {
+      label: '파기', counted: false,
+      placeholder: '파기 선택 시 재해자명(파기)로 표기됩니다',
+      hint: '계약 파기·취소 · 인정 0.0건 · 재해자명(파기)로 표기'
+    }
+  };
+  var ROUTE_KEYS = ['sales', 'jointSales', 'jointOffice', 'jointTake', 'office', 'takeover', 'discard'];
+
+  function normDetail(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  function round1(n) {
+    return Math.round(n * 10) / 10;
+  }
+
+  function effectiveRoute(e) {
+    return (e.cancelled || e.route === 'discard') ? 'discard' : e.route;
+  }
+
+  /* 엑셀 '수임경로' 칸에 들어가는 공식 표기 문자열 */
+  function genString(e) {
+    var route = effectiveRoute(e);
+    var detail = normDetail(e.detail);
+    var staff = String(e.staff == null ? '' : e.staff).trim();
+    var victim = String(e.victim == null ? '' : e.victim).trim();
+    var prefix = staff ? staff + ' - ' : '';
+    var par = detail ? '(' + detail + ')' : '';
+
+    if (route === 'sales') return detail ? '영업(' + detail + ')' : '영업';
+    if (route === 'jointSales') return prefix + '공동인계영업' + par;
+    if (route === 'jointOffice') return prefix + '공동인계사무실' + par;
+    if (route === 'jointTake') return prefix + '공동인수' + par;
+    if (route === 'office') return detail ? '사무실(' + detail + ')' : '사무실';
+
+    if (route === 'takeover') {
+      var d = detail;
+      var docs = false;
+      if (/^인수\s*서류/.test(d)) { docs = true; d = d.replace(/^인수\s*서류/, ''); }
+      else if (/^인수\s*인계/.test(d)) { d = d.replace(/^인수\s*인계\s*/, ''); }
+      else if (/^인수/.test(d)) { d = d.replace(/^인수\s*/, ''); }
+      d = d.replace(/^[\(\[]+\s*/, '').replace(/\s*[\)\]]+$/, '').trim();
+      if (docs) return d ? '인수서류(' + d + ')' : '인수서류';
+      return d ? '인수(' + d + ')' : '인수';
+    }
+
+    if (route === 'discard') return victim ? victim + '(파기)' : '파기';
+    return '';
+  }
+
+  /* 인정건수: 영업·공동인계영업만 계상, 일반 진폐 0.5 / 진폐상향·그 외 1.0 */
+  function weightOf(e) {
+    var route = effectiveRoute(e);
+    if (route !== 'sales' && route !== 'jointSales') return 0;
+    if (e.kind === '진폐') return 0.5;
+    return 1;
+  }
+
+  function groupOf(kind) {
+    return KIND_GROUP[kind] || '기타';
+  }
+
+  function computeSummary(entries) {
+    var cats = {};
+    GROUP_ORDER.forEach(function (g) { cats[g] = 0; });
+    var weight = 0, total = 0, cancelled = 0;
+    entries.forEach(function (e) {
+      total += 1;
+      var w = weightOf(e);
+      weight += w;
+      if (effectiveRoute(e) === 'discard') cancelled += 1;
+      var g = groupOf(e.kind);
+      cats[g] = (cats[g] || 0) + w;
+    });
+    GROUP_ORDER.forEach(function (g) { cats[g] = round1(cats[g]); });
+    return { weight: round1(weight), total: total, cancelled: cancelled, cats: cats };
+  }
+
+  function cleanLine(v) {
+    return String(v == null ? '' : v).replace(/[\t\r\n]+/g, ' ').trim();
+  }
+
+  function reportLine(e) {
+    var segs = [cleanLine(e.victim) || '(이름 없음)', cleanLine(e.kind), cleanLine(genString(e))];
+    if (cleanLine(e.contract)) segs.push('계약조건: ' + cleanLine(e.contract));
+    if (cleanLine(e.note)) segs.push('특이사항: ' + cleanLine(e.note));
+    segs.push('인정 ' + weightOf(e).toFixed(1) + '건');
+    return '[' + cleanLine(e.branch) + '·' + cleanLine(e.staff) + '] ' + segs.join(' / ');
+  }
+
+  function buildReport(entries) {
+    var lines = entries.map(reportLine);
+    var w = 0;
+    entries.forEach(function (e) { w += weightOf(e); });
+    lines.push('합계: ' + entries.length + '건 · 인정 ' + round1(w).toFixed(1) + '건');
+    return lines.join('\n');
+  }
+
+  /* 월보고 엑셀 II. 수임사건 열 순서: 연번·재해자명·사건구분·수임경로·계약조건·직업력·진단내용·특이사항·요청사항 */
+  function tsvRow(idx, e) {
+    return [
+      idx, cleanLine(e.victim), cleanLine(e.kind), cleanLine(genString(e)), cleanLine(e.contract),
+      '', '', cleanLine(e.note), ''
+    ].join('\t');
+  }
+
+  function buildTsv(entries) {
+    return entries.map(function (e, i) { return tsvRow(i + 1, e); }).join('\n');
+  }
+
+  function cmpAsc(a, b) {
+    var ad = a.date || '', bd = b.date || '';
+    if (ad !== bd) return ad < bd ? -1 : 1;
+    return (a.createdAt || 0) - (b.createdAt || 0);
+  }
+  function cmpDesc(a, b) { return -cmpAsc(a, b); }
+  /* ==== LOGIC:END ==== */
+
+  if (typeof document === 'undefined') return;
+
+  /* 텔레그램 웹앱(미니앱) 안에서 열렸을 때만 동작. 일반 브라우저에서는 조용히 넘어간다. */
+  var TG = null;
+  try {
+    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.initData) TG = window.Telegram.WebApp;
+  } catch (e) { TG = null; }
+
+  function tgInit() {
+    try {
+      var wa = window.Telegram && window.Telegram.WebApp;
+      if (!wa) return;
+      if (typeof wa.ready === 'function') wa.ready();
+      if (typeof wa.expand === 'function') wa.expand();
+    } catch (e) {}
+  }
+
+  function tgSendAvailable() {
+    return !!(TG && typeof TG.sendData === 'function');
+  }
+
+  var LS;
+  try { LS = window.localStorage; } catch (e) { LS = null; }
+
+  function lsGet(k) { try { return LS ? LS.getItem(k) : null; } catch (e) { return null; } }
+  function lsSet(k, v) { try { if (LS) LS.setItem(k, v); } catch (e) {} }
+  function lsDel(k) { try { if (LS) LS.removeItem(k); } catch (e) {} }
+
+  var DOW = ['일', '월', '화', '수', '목', '금', '토'];
+  function todayStr() {
+    var d = new Date();
+    var p = function (n) { return String(n).padStart(2, '0'); };
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+  }
+  function todayLabel() {
+    var d = new Date();
+    return d.getFullYear() + '. ' + (d.getMonth() + 1) + '. ' + d.getDate() + '. (' + DOW[d.getDay()] + ')';
+  }
+
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $$(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+  function svgUse(name, cls) {
+    var NS = 'http://www.w3.org/2000/svg';
+    var s = document.createElementNS(NS, 'svg');
+    s.setAttribute('class', 'glyph' + (cls ? ' ' + cls : ''));
+    s.setAttribute('aria-hidden', 'true');
+    var u = document.createElementNS(NS, 'use');
+    u.setAttribute('href', '#glyph-' + name);
+    s.appendChild(u);
+    return s;
+  }
+
+  function newCase() {
+    return { kind: '난청', route: 'sales', detail: '', contract: '', note: '' };
+  }
+
+  /* 처음 한 번 보여 주는 예시 2건 (저장 안 됨 · 예시 지우기/실제 저장 시 사라짐) */
+  var SAMPLE_DEFS = [
+    {
+      id: 'sample_1', sample: true, branch: '포항', staff: '홍길동', victim: '김OO',
+      kind: '난청', route: 'sales', detail: '이OO 소개',
+      contract: '장해급여 25%(부가세 별도)', note: '', cancelled: false, prevRoute: null
+    },
+    {
+      id: 'sample_2', sample: true, branch: '울산', staff: '김OO', victim: '박OO',
+      kind: '근골(허리)', route: 'jointTake', detail: '홍길동',
+      contract: '휴업급여 1개월, 장해급여 20%', note: '홍길동 국장 인계', cancelled: false, prevRoute: null
+    }
+  ];
+
+  var state = {
+    entries: [],
+    period: 'today',
+    lastBatchIds: null,
+    editId: null,
+    deleteId: null,
+    draft: { branch: '서울', staff: '', date: todayStr(), victim: '', cases: [newCase()] }
+  };
+  var caseRefs = [];
+
+  function normalizeEntry(o) {
+    return {
+      id: String(o.id),
+      date: String(o.date || ''),
+      branch: BRANCHES.indexOf(o.branch) >= 0 ? o.branch : '서울',
+      staff: String(o.staff || ''),
+      victim: String(o.victim || ''),
+      kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
+      route: ROUTE_KEYS.indexOf(o.route) >= 0 ? o.route : 'sales',
+      detail: String(o.detail || ''),
+      contract: String(o.contract || ''),
+      note: String(o.note || ''),
+      cancelled: !!o.cancelled,
+      prevRoute: o.prevRoute || null,
+      sample: !!o.sample,
+      createdAt: Number(o.createdAt) || 0
+    };
+  }
+
+  function readStoredEntries() {
+    var out = [];
+    try {
+      if (!LS) return out;
+      for (var i = 0; i < LS.length; i++) {
+        var k = LS.key(i);
+        if (k && k.indexOf('entry_') === 0) {
+          try {
+            var o = JSON.parse(LS.getItem(k));
+            if (o && o.id) out.push(normalizeEntry(o));
+          } catch (err) {}
+        }
+      }
+    } catch (e) {}
+    return out;
+  }
+
+  function loadEntries() {
+    var stored = readStoredEntries();
+    var storedIds = {};
+    stored.forEach(function (e) { storedIds[e.id] = true; });
+    var list = stored.slice();
+    if (lsGet('samples_dismissed') !== '1') {
+      SAMPLE_DEFS.forEach(function (def, i) {
+        if (storedIds[def.id]) return;
+        if (lsGet('removed_' + def.id) === '1') return;
+        var copy = {};
+        Object.keys(def).forEach(function (k) { copy[k] = def[k]; });
+        copy.date = todayStr();
+        copy.createdAt = i;
+        list.push(normalizeEntry(copy));
+      });
+    }
+    list.sort(cmpDesc);
+    return list;
+  }
+
+  function saveEntry(e) {
+    lsSet('entry_' + e.id, JSON.stringify(e));
+  }
+
+  function periodEntries(period) {
+    var today = todayStr();
+    var month = today.slice(0, 7);
+    return state.entries.filter(function (e) {
+      if (period === 'today') return e.date === today;
+      if (period === 'month') return (e.date || '').slice(0, 7) === month;
+      return true;
+    }).sort(cmpDesc);
+  }
+
+  function outputEntriesInfo() {
+    if (state.lastBatchIds && state.lastBatchIds.length) {
+      var map = {};
+      state.entries.forEach(function (e) { map[e.id] = e; });
+      var batch = state.lastBatchIds.map(function (id) { return map[id]; }).filter(Boolean);
+      if (batch.length) return { list: batch, isBatch: true };
+    }
+    var today = todayStr();
+    var list = state.entries.filter(function (e) { return e.date === today; }).sort(cmpAsc);
+    return { list: list, isBatch: false };
+  }
+
+  /* ---------- draft form ---------- */
+  function fieldSelect(label, options, value, onChange) {
+    var f = el('label', 'field');
+    f.appendChild(el('span', 'lab', label));
+    var w = el('span', 'sel-wrap');
+    var s = document.createElement('select');
+    options.forEach(function (pair) {
+      var o = document.createElement('option');
+      o.value = pair[0];
+      o.textContent = pair[1];
+      s.appendChild(o);
+    });
+    s.value = value;
+    s.addEventListener('change', function () { onChange(s.value); });
+    w.appendChild(s);
+    w.appendChild(svgUse('chevron-down', 'sel-ico'));
+    f.appendChild(w);
+    return f;
+  }
+
+  function fieldInput(label, opts) {
+    var f = el('label', 'field');
+    var lab = el('span', 'lab');
+    lab.appendChild(document.createTextNode(label));
+    if (opts.optional) lab.appendChild(el('em', 'opt', '선택'));
+    f.appendChild(lab);
+    var inp = document.createElement('input');
+    inp.type = opts.type || 'text';
+    inp.value = opts.value || '';
+    if (opts.placeholder) inp.placeholder = opts.placeholder;
+    if (inp.type !== 'date') inp.autocomplete = 'off';
+    inp.addEventListener('input', function () { opts.onInput(inp.value); });
+    f.appendChild(inp);
+    f._input = inp;
+    return f;
+  }
+
+  function buildCaseBlock(c, idx, refs) {
+    var wrap = el('div', 'case');
+    wrap.dataset.idx = String(idx);
+
+    var head = el('div', 'case-head');
+    head.appendChild(el('span', 'case-no', '사건 ' + (idx + 1)));
+    if (state.draft.cases.length > 1) {
+      var del = el('button', 'icon-btn');
+      del.type = 'button';
+      del.setAttribute('aria-label', '사건 ' + (idx + 1) + ' 삭제');
+      del.appendChild(svgUse('x'));
+      del.addEventListener('click', function () {
+        state.draft.cases.splice(idx, 1);
+        renderCases();
+      });
+      head.appendChild(del);
+    }
+    wrap.appendChild(head);
+
+    var g1 = el('div', 'grid2');
+    g1.appendChild(fieldSelect('사건구분', KIND_LIST.map(function (k) { return [k, k]; }), c.kind, function (v) {
+      c.kind = v;
+      updateDraftPreview();
+    }));
+    g1.appendChild(fieldSelect('수임경로', ROUTE_KEYS.map(function (k) { return [k, ROUTES[k].label]; }), c.route, function (v) {
+      c.route = v;
+      updateDraftPreview();
+    }));
+    wrap.appendChild(g1);
+
+    var hint = el('p', 'route-hint');
+    wrap.appendChild(hint);
+
+    var detailField = fieldInput('세부 경로/상대방', {
+      value: c.detail, optional: true, placeholder: ROUTES[c.route].placeholder,
+      onInput: function (v) { c.detail = v; updateDraftPreview(); }
+    });
+    wrap.appendChild(detailField);
+
+    var g2 = el('div', 'grid2');
+    g2.appendChild(fieldInput('계약조건', {
+      value: c.contract, optional: true, placeholder: '예: 장해 25%',
+      onInput: function (v) { c.contract = v; updateDraftPreview(); }
+    }));
+    g2.appendChild(fieldInput('특이사항', {
+      value: c.note, optional: true, placeholder: '예: 기존재해자',
+      onInput: function (v) { c.note = v; updateDraftPreview(); }
+    }));
+    wrap.appendChild(g2);
+
+    var prev = el('div', 'preview');
+    var pStr = el('span', 'preview-str', '');
+    var pWt = el('span', 'preview-wt', '');
+    prev.appendChild(pStr);
+    prev.appendChild(pWt);
+    wrap.appendChild(prev);
+
+    refs.hint = hint;
+    refs.detailInput = detailField._input;
+    refs.previewStr = pStr;
+    refs.previewWt = pWt;
+    return wrap;
+  }
+
+  function renderCases() {
+    var host = $('#cases');
+    host.textContent = '';
+    caseRefs = [];
+    state.draft.cases.forEach(function (c, idx) {
+      var refs = {};
+      caseRefs.push(refs);
+      host.appendChild(buildCaseBlock(c, idx, refs));
+    });
+    updateDraftPreview();
+  }
+
+  function updateDraftPreview() {
+    var d = state.draft;
+    var total = 0;
+    state.draft.cases.forEach(function (c, idx) {
+      var refs = caseRefs[idx];
+      if (!refs) return;
+      var e = { victim: d.victim, staff: d.staff, kind: c.kind, route: c.route, detail: c.detail, cancelled: false };
+      var str = genString(e);
+      var w = weightOf(e);
+      total += w;
+      refs.previewStr.textContent = str || '—';
+      refs.previewWt.textContent = '인정 ' + w.toFixed(1) + '건';
+      refs.previewWt.classList.toggle('is-zero', w === 0);
+      var r = ROUTES[c.route];
+      refs.hint.textContent = r.hint;
+      refs.detailInput.placeholder = r.placeholder;
+      refs.detailInput.disabled = (c.route === 'discard');
+      refs.detailInput.setAttribute('aria-label', '세부 경로/상대방');
+    });
+    $('#draftTotal').textContent = '인정 ' + round1(total).toFixed(1) + '건';
+  }
+
+  function setErr(id, msg) {
+    var n = document.getElementById(id);
+    if (!n) return;
+    n.textContent = msg;
+    n.hidden = false;
+  }
+  function clearErrs() {
+    ['errStaff', 'errVictim'].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n) { n.hidden = true; n.textContent = ''; }
+    });
+  }
+
+  function announce(msg) {
+    var n = $('#live');
+    if (!n) return;
+    n.textContent = '';
+    window.setTimeout(function () { n.textContent = msg; }, 30);
+  }
+
+  function onSave() {
+    var fBranch = $('#fBranch'), fStaff = $('#fStaff'), fDate = $('#fDate'), fVictim = $('#fVictim');
+    state.draft.branch = fBranch.value;
+    state.draft.staff = fStaff.value;
+    state.draft.date = fDate.value || todayStr();
+    state.draft.victim = fVictim.value;
+    clearErrs();
+    var staff = state.draft.staff.trim();
+    var victim = state.draft.victim.trim();
+    var ok = true;
+    if (!staff) { setErr('errStaff', '담당자 이름을 입력해 주세요.'); ok = false; }
+    if (!victim) { setErr('errVictim', '재해자명을 입력해 주세요.'); ok = false; }
+    if (!ok) {
+      (staff ? fVictim : fStaff).focus();
+      announce('입력하지 않은 항목이 있습니다.');
+      return;
+    }
+
+    lsSet('meta_branch', state.draft.branch);
+    lsSet('meta_name', state.draft.staff);
+
+    var hadVirtualSample = state.entries.some(function (e) { return e.sample && !lsGet('entry_' + e.id); });
+    if (hadVirtualSample) lsSet('samples_dismissed', '1');
+
+    var now = Date.now();
+    var batch = state.draft.cases.map(function (c, i) {
+      var id = 'e' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6);
+      return normalizeEntry({
+        id: id, date: state.draft.date, branch: state.draft.branch, staff: staff, victim: victim,
+        kind: c.kind, route: c.route, detail: c.detail, contract: c.contract, note: c.note,
+        cancelled: false, prevRoute: null, sample: false, createdAt: now + i
+      });
+    });
+    batch.forEach(saveEntry);
+
+    state.lastBatchIds = batch.map(function (e) { return e.id; });
+    state.editId = null;
+    state.deleteId = null;
+    state.entries = loadEntries();
+
+    fVictim.value = '';
+    state.draft.victim = '';
+    state.draft.cases = [newCase()];
+    renderCases();
+    renderAll();
+
+    var outCard = $('#outputCard');
+    if (!outCard.hidden) {
+      if (outCard.scrollIntoView) outCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      try { outCard.focus({ preventScroll: true }); } catch (e) {}
+    }
+    announce('저장했습니다. 보고문이 생성되었습니다.');
+  }
+
+  /* ---------- summary ---------- */
+  function renderSummary() {
+    var today = todayStr();
+    var month = today.slice(0, 7);
+    var counts = { today: 0, month: 0, all: 0 };
+    state.entries.forEach(function (e) {
+      counts.all += 1;
+      if ((e.date || '').slice(0, 7) === month) counts.month += 1;
+      if (e.date === today) counts.today += 1;
+    });
+    $$('#periodSeg .seg-btn').forEach(function (btn) {
+      var p = btn.dataset.period;
+      btn.setAttribute('aria-pressed', p === state.period ? 'true' : 'false');
+      var n = btn.querySelector('.seg-n');
+      if (n) n.textContent = counts[p];
+    });
+
+    var list = periodEntries(state.period);
+    var s = computeSummary(list);
+    $('#sumWeight').textContent = s.weight.toFixed(1);
+    $('#sumTotal').textContent = s.total;
+    $('#sumCancelled').textContent = s.cancelled;
+
+    var host = $('#sumCats');
+    host.textContent = '';
+    GROUP_ORDER.forEach(function (g) {
+      var cell = el('div', 'cat');
+      cell.appendChild(el('span', 'cat-l', g));
+      var v = s.cats[g] || 0;
+      cell.appendChild(el('span', 'cat-v' + (v ? '' : ' zero'), v ? round1(v).toFixed(1) : '0'));
+      host.appendChild(cell);
+    });
+
+    var samples = list.filter(function (e) { return e.sample; }).length;
+    var sn = $('#sumSampleNote');
+    sn.hidden = samples === 0;
+    if (samples) sn.textContent = '※ 예시 ' + samples + '건이 포함되어 있습니다.';
+  }
+
+  /* ---------- list ---------- */
+  function buildEditorEl(e, itemEl) {
+    var box = el('div', 'edit');
+    var preview = el('div', 'preview');
+    var pStr = el('span', 'preview-str', '');
+    var pWt = el('span', 'preview-wt', '');
+    preview.appendChild(pStr);
+    preview.appendChild(pWt);
+
+    function paintPreview() {
+      var w = weightOf(e);
+      pStr.textContent = genString(e);
+      pWt.textContent = '인정 ' + w.toFixed(1) + '건';
+      pWt.classList.toggle('is-zero', w === 0);
+    }
+    function live() {
+      saveEntry(e);
+      paintPreview();
+      if (itemEl && itemEl._sync) itemEl._sync();
+      renderSummary();
+      renderOutput();
+    }
+    function liveSelect() {
+      saveEntry(e);
+      renderSummary();
+      renderOutput();
+      renderList();
+    }
+
+    var g1 = el('div', 'grid2');
+    g1.appendChild(fieldInput('재해자명', { value: e.victim, onInput: function (v) { e.victim = v; live(); } }));
+    g1.appendChild(fieldInput('보고일', { type: 'date', value: e.date, onInput: function (v) { if (v) { e.date = v; live(); } } }));
+    box.appendChild(g1);
+
+    var g2 = el('div', 'grid2');
+    g2.appendChild(fieldSelect('사건구분', KIND_LIST.map(function (k) { return [k, k]; }), e.kind, function (v) {
+      e.kind = v; liveSelect();
+    }));
+    g2.appendChild(fieldSelect('수임경로', ROUTE_KEYS.map(function (k) { return [k, ROUTES[k].label]; }), e.route, function (v) {
+      e.route = v;
+      e.cancelled = false;
+      e.prevRoute = null;
+      liveSelect();
+    }));
+    box.appendChild(g2);
+
+    box.appendChild(fieldInput('세부 경로/상대방', {
+      value: e.detail, optional: true, placeholder: ROUTES[effectiveRoute(e)].placeholder,
+      onInput: function (v) { e.detail = v; live(); }
+    }));
+
+    var g3 = el('div', 'grid2');
+    g3.appendChild(fieldInput('계약조건', {
+      value: e.contract, optional: true, placeholder: '예: 장해 25%',
+      onInput: function (v) { e.contract = v; live(); }
+    }));
+    g3.appendChild(fieldInput('특이사항', {
+      value: e.note, optional: true, placeholder: '예: 기존재해자',
+      onInput: function (v) { e.note = v; live(); }
+    }));
+    box.appendChild(g3);
+
+    box.appendChild(preview);
+
+    var done = el('button', 'chip', '완료');
+    done.type = 'button';
+    done.addEventListener('click', function () { state.editId = null; renderList(); });
+    box.appendChild(done);
+
+    paintPreview();
+    return box;
+  }
+
+  function buildItemEl(e) {
+    var item = el('div', 'item');
+    item.dataset.id = e.id;
+    var eff = effectiveRoute(e);
+
+    var top = el('div', 'item-top');
+    var title = el('div', 'item-title');
+    var victim = el('span', 'item-victim' + (eff === 'discard' ? ' struck' : ''), e.victim);
+    var kind = el('span', 'item-kind', e.kind);
+    var tagSample = e.sample ? el('span', 'tag tag-amber', '예시 · 삭제 가능') : null;
+    var tagCancel = (eff === 'discard') ? el('span', 'tag tag-red', '파기') : null;
+    title.appendChild(victim);
+    title.appendChild(kind);
+    if (tagSample) title.appendChild(tagSample);
+    if (tagCancel) title.appendChild(tagCancel);
+    top.appendChild(title);
+    var wt = el('span', 'item-wt' + (weightOf(e) ? '' : ' zero'), weightOf(e).toFixed(1) + '건');
+    top.appendChild(wt);
+    item.appendChild(top);
+
+    var routeEl = el('div', 'item-route', genString(e));
+    item.appendChild(routeEl);
+    var metaEl = el('div', 'item-meta', e.branch + ' · ' + e.staff + ' · ' + e.date);
+    item.appendChild(metaEl);
+    var extraEl = el('div', 'item-extra', '');
+    item.appendChild(extraEl);
+
+    function paintExtra() {
+      var parts = [];
+      if (e.contract) parts.push('계약조건: ' + e.contract);
+      if (e.note) parts.push('특이사항: ' + e.note);
+      extraEl.textContent = parts.join(' · ');
+      extraEl.hidden = parts.length === 0;
+    }
+    paintExtra();
+    item._sync = function () {
+      var w = weightOf(e);
+      victim.textContent = e.victim;
+      kind.textContent = e.kind;
+      wt.textContent = w.toFixed(1) + '건';
+      wt.classList.toggle('zero', w === 0);
+      routeEl.textContent = genString(e);
+      metaEl.textContent = e.branch + ' · ' + e.staff + ' · ' + e.date;
+      paintExtra();
+    };
+
+    if (state.deleteId === e.id) {
+      var conf = el('div', 'confirm');
+      conf.appendChild(el('span', '', '이 계약을 삭제할까요?'));
+      var yes = el('button', 'chip danger', '삭제');
+      yes.type = 'button';
+      yes.addEventListener('click', function () { deleteEntry(e.id); });
+      var no = el('button', 'chip', '취소');
+      no.type = 'button';
+      no.addEventListener('click', function () { state.deleteId = null; renderList(); });
+      conf.appendChild(yes);
+      conf.appendChild(no);
+      item.appendChild(conf);
+    } else {
+      var acts = el('div', 'item-actions');
+
+      var editBtn = el('button', 'chip');
+      editBtn.type = 'button';
+      editBtn.appendChild(svgUse('pencil'));
+      editBtn.appendChild(document.createTextNode(state.editId === e.id ? '닫기' : '수정'));
+      editBtn.addEventListener('click', function () {
+        state.editId = (state.editId === e.id) ? null : e.id;
+        state.deleteId = null;
+        renderList();
+      });
+      acts.appendChild(editBtn);
+
+      var cancelBtn = el('button', 'chip' + (eff === 'discard' ? ' is-on' : ''), eff === 'discard' ? '파기 해제' : '파기');
+      cancelBtn.type = 'button';
+      cancelBtn.addEventListener('click', function () { toggleCancelEntry(e.id); });
+      acts.appendChild(cancelBtn);
+
+      var delBtn = el('button', 'chip danger');
+      delBtn.type = 'button';
+      delBtn.appendChild(svgUse('trash'));
+      delBtn.appendChild(document.createTextNode('삭제'));
+      delBtn.addEventListener('click', function () {
+        state.deleteId = e.id;
+        state.editId = null;
+        renderList();
+      });
+      acts.appendChild(delBtn);
+
+      item.appendChild(acts);
+    }
+
+    if (state.editId === e.id) {
+      item.appendChild(buildEditorEl(e, item));
+    }
+    return item;
+  }
+
+  function renderList() {
+    var host = $('#list');
+    host.textContent = '';
+    var fb = $('#copyFallback');
+    if (fb) fb.hidden = true;
+    var list = periodEntries(state.period);
+    $('#listCount').textContent = list.length + '건';
+
+    var names = { today: '오늘', month: '이번 달', all: '전체' };
+    var copyAll = $('#copyAllBtn');
+    var lbl = copyAll.querySelector('[data-label]');
+    copyAll.dataset.restore = names[state.period] + ' 엑셀 복사 (TSV)';
+    lbl.textContent = names[state.period] + ' 엑셀 복사 (TSV)';
+    copyAll.hidden = list.length === 0;
+
+    var hasSample = state.entries.some(function (e) { return e.sample; });
+    $('#clearSamplesBtn').hidden = !hasSample;
+
+    if (!list.length) {
+      host.appendChild(el('p', 'empty', state.entries.length
+        ? '이 기간에 저장된 계약이 없습니다.'
+        : '저장된 계약이 없습니다. 위에서 첫 계약을 입력해 보세요.'));
+      return;
+    }
+    list.forEach(function (e) { host.appendChild(buildItemEl(e)); });
+  }
+
+  function toggleCancelEntry(id) {
+    var e = null;
+    for (var i = 0; i < state.entries.length; i++) {
+      if (state.entries[i].id === id) { e = state.entries[i]; break; }
+    }
+    if (!e) return;
+    var wasCancelled = effectiveRoute(e) === 'discard';
+    if (wasCancelled) {
+      e.cancelled = false;
+      if (e.route === 'discard') e.route = e.prevRoute || 'sales';
+      e.prevRoute = null;
+    } else {
+      e.prevRoute = (e.route === 'discard') ? null : e.route;
+      e.cancelled = true;
+    }
+    saveEntry(e);
+    renderAll();
+    announce(wasCancelled ? '파기 상태를 해제했습니다.' : '파기로 표시했습니다.');
+  }
+
+  function deleteEntry(id) {
+    var idx = -1;
+    for (var i = 0; i < state.entries.length; i++) {
+      if (state.entries[i].id === id) { idx = i; break; }
+    }
+    if (idx < 0) return;
+    var e = state.entries[idx];
+    lsDel('entry_' + id);
+    if (e.sample) lsSet('removed_' + id, '1');
+    state.entries.splice(idx, 1);
+    state.deleteId = null;
+    if (state.editId === id) state.editId = null;
+    if (state.lastBatchIds) {
+      state.lastBatchIds = state.lastBatchIds.filter(function (x) { return x !== id; });
+      if (!state.lastBatchIds.length) state.lastBatchIds = null;
+    }
+    renderAll();
+    announce('삭제했습니다.');
+  }
+
+  function clearSamples() {
+    lsSet('samples_dismissed', '1');
+    state.entries.forEach(function (e) {
+      if (e.sample) {
+        lsDel('entry_' + e.id);
+        lsSet('removed_' + e.id, '1');
+      }
+    });
+    state.entries = state.entries.filter(function (e) { return !e.sample; });
+    state.editId = null;
+    state.deleteId = null;
+    if (state.lastBatchIds) {
+      var remain = {};
+      state.entries.forEach(function (e) { remain[e.id] = true; });
+      state.lastBatchIds = state.lastBatchIds.filter(function (x) { return remain[x]; });
+      if (!state.lastBatchIds.length) state.lastBatchIds = null;
+    }
+    renderAll();
+    announce('예시를 지웠습니다.');
+  }
+
+  /* ---------- output ---------- */
+  function autoGrow(ta) {
+    ta.style.height = 'auto';
+    var h = ta.scrollHeight + 2;
+    ta.style.height = Math.max(44, h) + 'px';
+  }
+
+  function renderOutput() {
+    var info = outputEntriesInfo();
+    var card = $('#outputCard');
+    if (!info.list.length) { card.hidden = true; return; }
+    card.hidden = false;
+
+    var taR = $('#outReport');
+    var taT = $('#outTsv');
+    taR.value = buildReport(info.list);
+    taT.value = buildTsv(info.list);
+    autoGrow(taR);
+    autoGrow(taT);
+
+    var hasSample = info.list.some(function (e) { return e.sample; });
+    $('#outMeta').textContent = (info.isBatch ? '방금 저장' : '오늘 저장분') + ' · ' + info.list.length + '건' + (hasSample ? ' · 예시 포함' : '');
+  }
+
+  /* ---------- 복사 ---------- */
+  /* 앱 화면(Android WebView / iOS)에는 브라우저 클립보드 객체가 없거나 거부되므로
+     execCommand('copy') 로 먼저 시도하고, 안 되면 화면의 글자를 선택해 길게 눌러 복사하게 둔다. */
+  function legacyCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.top = '0';
+    ta.style.left = '0';
+    ta.style.width = '1px';
+    ta.style.height = '1px';
+    ta.style.opacity = '0';
+    ta.style.fontSize = '16px';
+    document.body.appendChild(ta);
+    var ok = false;
+    try {
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      ok = document.execCommand('copy');
+    } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function showCopyFallback(text) {
+    var box = $('#copyFallback');
+    var ta = $('#copyFallbackText');
+    if (!box || !ta) return;
+    box.hidden = false;
+    ta.value = text;
+    autoGrow(ta);
+    try { ta.focus(); ta.select(); } catch (e) {}
+  }
+
+  function doCopy(text, btn, textareaEl) {
+    var lbl = btn.querySelector('[data-label]') || btn;
+    if (!btn.dataset.restore) btn.dataset.restore = lbl.textContent;
+    var ok = legacyCopy(text);
+    if (ok) {
+      btn.classList.add('is-copied');
+      lbl.textContent = '복사됨!';
+      announce('복사됨!');
+    } else if (textareaEl) {
+      try { textareaEl.focus(); textareaEl.select(); } catch (e) {}
+      btn.classList.remove('is-copied');
+      lbl.textContent = '길게 눌러 복사';
+      announce('이 화면에서는 자동 복사가 안 됩니다. 선택된 글자를 길게 눌러 복사해 주세요.');
+    } else {
+      btn.classList.remove('is-copied');
+      lbl.textContent = '아래 글자 길게 눌러 복사';
+      showCopyFallback(text);
+      announce('이 화면에서는 자동 복사가 안 됩니다. 아래 글자를 길게 눌러 복사해 주세요.');
+    }
+    if (btn._t) window.clearTimeout(btn._t);
+    btn._t = window.setTimeout(function () {
+      btn.classList.remove('is-copied');
+      lbl.textContent = btn.dataset.restore || '복사';
+    }, 2200);
+  }
+
+  /* ---------- 텔레그램 전송 ---------- */
+  function byteLen(s) {
+    try { return new TextEncoder().encode(s).length; }
+    catch (e) { return unescape(encodeURIComponent(s)).length; }
+  }
+
+  function telegramPayload(info) {
+    var payload = {
+      v: 1, type: 'contract_entry', sentAt: new Date().toISOString(),
+      entries: info.list.map(function (e) {
+        return {
+          id: e.id, date: e.date, branch: e.branch, staff: e.staff, victim: e.victim,
+          kind: e.kind, route: e.route, detail: e.detail, contract: e.contract,
+          note: e.note, cancelled: !!e.cancelled, weight: weightOf(e)
+        };
+      }),
+      report: buildReport(info.list),
+      tsv: buildTsv(info.list)
+    };
+    var s = JSON.stringify(payload);
+    if (byteLen(s) > 4000) { delete payload.tsv; payload.truncated = true; s = JSON.stringify(payload); }
+    while (byteLen(s) > 4000 && payload.entries.length > 1) {
+      payload.entries.pop();
+      payload.truncated = true;
+      s = JSON.stringify(payload);
+    }
+    if (byteLen(s) > 4000) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
+    return byteLen(s) <= 4000 ? s : null;
+  }
+
+  function sendViaTelegram() {
+    if (!tgSendAvailable()) return;
+    var info = outputEntriesInfo();
+    var note = $('#tgSendNote');
+    if (!info.list.length) { announce('전송할 계약이 없습니다.'); return; }
+    var payload = telegramPayload(info);
+    if (!payload) {
+      if (note) { note.hidden = false; note.textContent = '전송할 내용이 너무 많습니다(4KB 초과). 기간을 좁히거나 복사 버튼을 이용해 주세요.'; }
+      return;
+    }
+    try {
+      if (note) { note.hidden = false; note.textContent = '텔레그램으로 전송합니다…'; }
+      TG.sendData(payload);
+    } catch (e) {
+      if (note) { note.hidden = false; note.textContent = '텔레그램 전송에 실패했습니다. 복사 버튼을 이용해 주세요.'; }
+      announce('텔레그램 전송에 실패했습니다.');
+    }
+  }
+
+  /* ---------- wiring ---------- */
+  function renderAll() {
+    renderSummary();
+    renderList();
+    renderOutput();
+  }
+
+  function init() {
+    tgInit();
+    $('#topToday').textContent = todayLabel();
+
+    var mb = lsGet('meta_branch');
+    var mn = lsGet('meta_name');
+    if (mb && BRANCHES.indexOf(mb) >= 0) state.draft.branch = mb;
+    if (mn) state.draft.staff = mn;
+
+    state.entries = loadEntries();
+
+    $('#fBranch').value = state.draft.branch;
+    $('#fStaff').value = state.draft.staff;
+    $('#fDate').value = state.draft.date;
+    $('#fVictim').value = '';
+    renderCases();
+
+    $('#fBranch').addEventListener('change', function () {
+      state.draft.branch = $('#fBranch').value;
+      lsSet('meta_branch', state.draft.branch);
+      updateDraftPreview();
+    });
+    $('#fStaff').addEventListener('input', function () {
+      state.draft.staff = $('#fStaff').value;
+      lsSet('meta_name', state.draft.staff);
+      var err = $('#errStaff');
+      if (err && !err.hidden && state.draft.staff.trim()) { err.hidden = true; err.textContent = ''; }
+      updateDraftPreview();
+    });
+    $('#fDate').addEventListener('change', function () { state.draft.date = $('#fDate').value; });
+    $('#fVictim').addEventListener('input', function () {
+      state.draft.victim = $('#fVictim').value;
+      var err = $('#errVictim');
+      if (err && !err.hidden && state.draft.victim.trim()) { err.hidden = true; err.textContent = ''; }
+      updateDraftPreview();
+    });
+
+    $('#addCaseBtn').addEventListener('click', function () {
+      state.draft.cases.push(newCase());
+      renderCases();
+      var last = $('#cases').lastElementChild;
+      if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' });
+    });
+    $('#saveBtn').addEventListener('click', onSave);
+    $('#clearSamplesBtn').addEventListener('click', clearSamples);
+
+    $$('#periodSeg .seg-btn').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        state.period = btn.dataset.period;
+        renderSummary();
+        renderList();
+      });
+    });
+
+    $$('[data-copy]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var ta = btn.dataset.copy === 'report' ? $('#outReport') : $('#outTsv');
+        doCopy(ta.value, btn, ta);
+      });
+    });
+    $('#copyAllBtn').addEventListener('click', function () {
+      var btn = $('#copyAllBtn');
+      var list = periodEntries(state.period).slice().sort(cmpAsc);
+      if (!list.length) return;
+      doCopy(buildTsv(list), btn, null);
+    });
+
+    var sendBtn = $('#tgSendBtn');
+    if (sendBtn) {
+      sendBtn.hidden = !tgSendAvailable();
+      sendBtn.addEventListener('click', sendViaTelegram);
+    }
+
+    renderAll();
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init);
+  } else {
+    init();
+  }
+})();
+</script>
+</body>
+</html>
