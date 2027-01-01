@@ -180,7 +180,18 @@
   .chip:active { transform: scale(.97); }
   .chip .glyph { width: 17px; height: 17px; }
   .chip.is-on { background: var(--key); color: var(--on-key); }
+  .chip[aria-pressed="true"] { background: var(--key); color: var(--on-key); }
   .chip.danger { color: var(--red); }
+
+  /* 계약조건: 요율 칩 + 부가세 + 직접입력 */
+  .terms { display: grid; gap: 8px; min-width: 0; }
+  .terms-row { display: flex; flex-wrap: wrap; gap: 6px; }
+  .terms-row .chip { min-width: 60px; justify-content: center; padding: 0 12px; font-size: 14.5px; font-weight: 700; }
+  .terms-vat { justify-self: start; max-width: 100%; }
+  .terms-vat .seg-btn { justify-content: center; white-space: nowrap; }
+  .terms-direct { display: grid; gap: 5px; min-width: 0; }
+  .terms-out { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
+  .terms-out.is-empty { color: var(--quiet); font-weight: 500; }
 
   .btn-copy {
     appearance: none; -webkit-appearance: none; border: 0; background: var(--fill); color: var(--text);
@@ -258,6 +269,15 @@
 </style>
 </head>
 <body>
+<svg width="0" height="0" aria-hidden="true" focusable="false" style="position:absolute">
+  <symbol id="glyph-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="glyph-chevron-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></symbol>
+  <symbol id="glyph-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6L9 17l-5-5"/></symbol>
+  <symbol id="glyph-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="glyph-x" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6L6 18M6 6l12 12"/></symbol>
+  <symbol id="glyph-pencil" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4Z"/></symbol>
+  <symbol id="glyph-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
+</svg>
 <div class="wrap">
   <header class="top">
     <h1>계약 입력 &amp; 보고문 생성기</h1>
@@ -510,6 +530,45 @@
     return Math.round(n * 10) / 10;
   }
 
+  /* 계약조건: 요율 칩(10~30%) · 부가세(별도/포함) · 직접입력(요율 또는 메모) 조합 */
+  var RATE_CHIPS = ['10', '20', '25', '30'];
+  var VAT_OPTS = ['별도', '포함'];
+
+  function normSpace(s) {
+    return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
+  }
+
+  /* 표시 문자열: 25% (부가세 별도) · 연금 소급분 / 직접입력만 있으면 그 글자 그대로 */
+  function formatTerms(rate, vat, direct) {
+    var r = RATE_CHIPS.indexOf(String(rate)) >= 0 ? String(rate) + '%' : '';
+    var v = VAT_OPTS.indexOf(vat) >= 0 ? vat : '';
+    var vp = v ? '(부가세 ' + v + ')' : '';
+    var d = normSpace(direct);
+    if (r) {
+      var head = vp ? r + ' ' + vp : r;
+      return d ? head + ' · ' + d : head;
+    }
+    if (d) return vp ? d + ' ' + vp : d;
+    return vp;
+  }
+
+  /* 예전 자유입력 계약조건 문자열(예: "장해급여 25%(부가세 별도)")을 읽어 칩 상태로 되돌린다 */
+  function parseTerms(contract) {
+    var s = normSpace(contract);
+    if (!s) return { rate: '', vat: '', direct: '' };
+    var vm = s.match(/부가세\s*(별도|포함)/);
+    var vat = vm ? vm[1] : '';
+    var rest = normSpace(s.replace(/\(?\s*부가세\s*(?:별도|포함)\s*\)?/g, ' '));
+    rest = rest.replace(/^[·\s]+/, '').replace(/[·\s]+$/, '').trim();
+    if (!rest) return { rate: '', vat: vat, direct: '' };
+    var parts = rest.split(/\s*·\s*/);
+    var hm = normSpace(parts[0]).match(/^(\d{1,3}(?:\.\d+)?)\s*%$/);
+    if (hm && RATE_CHIPS.indexOf(hm[1]) >= 0) {
+      return { rate: hm[1], vat: vat, direct: parts.slice(1).join(' · ').trim() };
+    }
+    return { rate: '', vat: vat, direct: rest };
+  }
+
   function effectiveRoute(e) {
     return (e.cancelled || e.route === 'discard') ? 'discard' : e.route;
   }
@@ -671,7 +730,7 @@
   }
 
   function newCase() {
-    return { kind: '난청', route: 'sales', detail: '', contract: '', note: '' };
+    return { kind: '난청', route: 'sales', detail: '', rate: '', vat: '', direct: '', contract: '', note: '' };
   }
 
   /* 처음 한 번 보여 주는 예시 2건 (저장 안 됨 · 예시 지우기/실제 저장 시 사라짐) */
@@ -679,12 +738,12 @@
     {
       id: 'sample_1', sample: true, branch: '포항', staff: '홍길동', victim: '김OO',
       kind: '난청', route: 'sales', detail: '이OO 소개',
-      contract: '장해급여 25%(부가세 별도)', note: '', cancelled: false, prevRoute: null
+      rate: '25', vat: '별도', direct: '', contract: '25% (부가세 별도)', note: '', cancelled: false, prevRoute: null
     },
     {
       id: 'sample_2', sample: true, branch: '울산', staff: '김OO', victim: '박OO',
       kind: '근골(허리)', route: 'jointTake', detail: '홍길동',
-      contract: '휴업급여 1개월, 장해급여 20%', note: '홍길동 국장 인계', cancelled: false, prevRoute: null
+      rate: '20', vat: '', direct: '연금 소급분, 휴업급여 6개월분', contract: '20% · 연금 소급분, 휴업급여 6개월분', note: '홍길동 국장 인계', cancelled: false, prevRoute: null
     }
   ];
 
@@ -699,6 +758,15 @@
   var caseRefs = [];
 
   function normalizeEntry(o) {
+    var rateVal, vatVal, directVal;
+    if (o.rate !== undefined || o.vat !== undefined || o.direct !== undefined) {
+      rateVal = RATE_CHIPS.indexOf(String(o.rate)) >= 0 ? String(o.rate) : '';
+      vatVal = VAT_OPTS.indexOf(o.vat) >= 0 ? o.vat : '';
+      directVal = String(o.direct || '');
+    } else {
+      var pt = parseTerms(o.contract);
+      rateVal = pt.rate; vatVal = pt.vat; directVal = pt.direct;
+    }
     return {
       id: String(o.id),
       date: String(o.date || ''),
@@ -708,7 +776,8 @@
       kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
       route: ROUTE_KEYS.indexOf(o.route) >= 0 ? o.route : 'sales',
       detail: String(o.detail || ''),
-      contract: String(o.contract || ''),
+      rate: rateVal, vat: vatVal, direct: directVal,
+      contract: formatTerms(rateVal, vatVal, directVal),
       note: String(o.note || ''),
       cancelled: !!o.cancelled,
       prevRoute: o.prevRoute || null,
@@ -755,6 +824,7 @@
   }
 
   function saveEntry(e) {
+    e.contract = formatTerms(e.rate, e.vat, e.direct);
     lsSet('entry_' + e.id, JSON.stringify(e));
   }
 
@@ -817,6 +887,90 @@
     return f;
   }
 
+  /* 계약조건 선택: 요율 칩(10/20/25/30%) + 부가세(별도/포함) + 직접입력(요율·메모) */
+  function buildTermsBlock(model, onChange) {
+    var box = el('div', 'terms');
+
+    var lab = el('span', 'lab');
+    lab.appendChild(document.createTextNode('계약조건'));
+    lab.appendChild(el('em', 'opt', '선택'));
+    box.appendChild(lab);
+
+    var row = el('div', 'terms-row');
+    row.setAttribute('role', 'group');
+    row.setAttribute('aria-label', '계약조건 요율');
+    var chipEls = {};
+    RATE_CHIPS.forEach(function (k) {
+      var b = el('button', 'chip', k + '%');
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        model.rate = (model.rate === k) ? '' : k;
+        paint();
+        onChange();
+      });
+      chipEls[k] = b;
+      row.appendChild(b);
+    });
+    box.appendChild(row);
+
+    var seg = el('div', 'seg terms-vat');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', '부가세');
+    var vatEls = {};
+    VAT_OPTS.forEach(function (v) {
+      var b = el('button', 'seg-btn', '부가세 ' + v);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        model.vat = (model.vat === v) ? '' : v;
+        paint();
+        onChange();
+      });
+      vatEls[v] = b;
+      seg.appendChild(b);
+    });
+    box.appendChild(seg);
+
+    var dw = el('label', 'terms-direct');
+    var dlab = el('span', 'lab');
+    dlab.appendChild(document.createTextNode('직접입력'));
+    dlab.appendChild(el('em', 'opt', '선택 · 요율 또는 메모'));
+    dw.appendChild(dlab);
+    var din = document.createElement('input');
+    din.type = 'text';
+    din.autocomplete = 'off';
+    din.placeholder = '예: 연금 소급분, 휴업급여 6개월분 등';
+    din.setAttribute('aria-label', '계약조건 직접입력');
+    din.value = model.direct || '';
+    din.addEventListener('input', function () {
+      model.direct = din.value;
+      paint();
+      onChange();
+    });
+    dw.appendChild(din);
+    box.appendChild(dw);
+
+    var out = el('p', 'terms-out', '');
+    box.appendChild(out);
+
+    function paint() {
+      RATE_CHIPS.forEach(function (k) {
+        chipEls[k].setAttribute('aria-pressed', model.rate === k ? 'true' : 'false');
+      });
+      VAT_OPTS.forEach(function (v) {
+        vatEls[v].setAttribute('aria-pressed', model.vat === v ? 'true' : 'false');
+      });
+      var s = formatTerms(model.rate, model.vat, model.direct);
+      out.textContent = s ? '계약조건: ' + s : '요율·부가세·직접입력을 고르면 여기에 표시됩니다.';
+      out.classList.toggle('is-empty', !s);
+    }
+    paint();
+
+    box._paint = paint;
+    return box;
+  }
+
   function buildCaseBlock(c, idx, refs) {
     var wrap = el('div', 'case');
     wrap.dataset.idx = String(idx);
@@ -856,16 +1010,12 @@
     });
     wrap.appendChild(detailField);
 
-    var g2 = el('div', 'grid2');
-    g2.appendChild(fieldInput('계약조건', {
-      value: c.contract, optional: true, placeholder: '예: 장해 25%',
-      onInput: function (v) { c.contract = v; updateDraftPreview(); }
-    }));
-    g2.appendChild(fieldInput('특이사항', {
+    wrap.appendChild(buildTermsBlock(c, updateDraftPreview));
+
+    wrap.appendChild(fieldInput('특이사항', {
       value: c.note, optional: true, placeholder: '예: 기존재해자',
       onInput: function (v) { c.note = v; updateDraftPreview(); }
     }));
-    wrap.appendChild(g2);
 
     var prev = el('div', 'preview');
     var pStr = el('span', 'preview-str', '');
@@ -964,7 +1114,8 @@
       var id = 'e' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6);
       return normalizeEntry({
         id: id, date: state.draft.date, branch: state.draft.branch, staff: staff, victim: victim,
-        kind: c.kind, route: c.route, detail: c.detail, contract: c.contract, note: c.note,
+        kind: c.kind, route: c.route, detail: c.detail,
+        rate: c.rate, vat: c.vat, direct: c.direct, contract: formatTerms(c.rate, c.vat, c.direct), note: c.note,
         cancelled: false, prevRoute: null, sample: false, createdAt: now + i
       });
     });
@@ -1079,16 +1230,12 @@
       onInput: function (v) { e.detail = v; live(); }
     }));
 
-    var g3 = el('div', 'grid2');
-    g3.appendChild(fieldInput('계약조건', {
-      value: e.contract, optional: true, placeholder: '예: 장해 25%',
-      onInput: function (v) { e.contract = v; live(); }
-    }));
-    g3.appendChild(fieldInput('특이사항', {
+    box.appendChild(buildTermsBlock(e, live));
+
+    box.appendChild(fieldInput('특이사항', {
       value: e.note, optional: true, placeholder: '예: 기존재해자',
       onInput: function (v) { e.note = v; live(); }
     }));
-    box.appendChild(g3);
 
     box.appendChild(preview);
 
@@ -1385,8 +1532,10 @@
       entries: info.list.map(function (e) {
         return {
           id: e.id, date: e.date, branch: e.branch, staff: e.staff, victim: e.victim,
-          kind: e.kind, route: e.route, detail: e.detail, contract: e.contract,
-          note: e.note, cancelled: !!e.cancelled, weight: weightOf(e), routeText: genString(e)
+          kind: e.kind, route: e.route, detail: e.detail,
+          contract: e.contract, note: e.note,
+          terms: e.contract, termsRate: e.rate || '', termsVat: e.vat || '', termsDirect: e.direct || '', termsNote: e.note,
+          cancelled: !!e.cancelled, weight: weightOf(e), routeText: genString(e)
         };
       }),
       report: buildReport(info.list),
