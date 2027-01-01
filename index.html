@@ -1381,6 +1381,7 @@
   function telegramPayload(info) {
     var payload = {
       v: 1, type: 'contract_entry', sentAt: new Date().toISOString(),
+      initData: TG ? TG.initData : '',
       entries: info.list.map(function (e) {
         return {
           id: e.id, date: e.date, branch: e.branch, staff: e.staff, victim: e.victim,
