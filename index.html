@@ -1644,11 +1644,14 @@
 
     wrap.appendChild(fieldInput('영업경로', { value: u.route, placeholder: '예: 영업(△△대병원)', onInput: function (v) { u.route = v; } }));
 
-    /* 접이식 상세 (기본 접힘) — Ⅳ. 수치미달: 초진일·직업력·진단내용·특이사항·요청사항 (연락처 없음) */
+    /* 초진일은 접힌 상세가 아니라 본문에 바로 — 기본값은 보고일(state.draft.date).
+       직접 고치면 그 값 유지, 지우면 빈 값으로 저장된다. */
+    wrap.appendChild(fieldInput('초진일 (기본: 보고일)', { type: 'date', value: underFdValue(u), optional: true, onInput: function (v) { underFdInput(u, v); } }));
+
+    /* 접이식 상세 (기본 접힘) — Ⅳ. 수치미달: 직업력·진단내용·특이사항·요청사항 (연락처 없음) */
     var more = detailSummary();
-    var keys = ['firstDate', 'job', 'diag', 'note', 'req'];
+    var keys = ['job', 'diag', 'note', 'req'];
     function cntUnder() { paintMoreCount(more, u, keys); }
-    more._body.appendChild(fieldInput('초진일', { type: 'date', value: u.firstDate, optional: true, onInput: function (v) { if (v) { u.firstDate = v; cntUnder(); } } }));
     more._body.appendChild(fieldInput('직업력', { value: u.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { u.job = v; cntUnder(); } }));
     more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: u.diag, optional: true, placeholder: '예: FEV1 63% · 추적검사 예정', onInput: function (v) { u.diag = v; cntUnder(); } }));
     more._body.appendChild(fieldInput('특이사항', { value: u.note, optional: true, placeholder: '예: 재검 예정', onInput: function (v) { u.note = v; cntUnder(); } }));
@@ -1817,7 +1820,7 @@
     u.victim = String(p.victim || '');
     if (p.kind) u.kind = p.kind;
     u.route = String(p.route || '');
-    if (p.firstDate) u.firstDate = p.firstDate;
+    if (p.firstDate) { u.firstDate = p.firstDate; u._fdManual = true; }
     u.job = String(p.job || '');
     if (p.diag) u.diag = p.diag;
     if (p.note) u.note = p.note;
@@ -1982,7 +1985,7 @@
     var underBatch = underRows.map(function (u, i) {
       return normalizeUnder({
         id: 'u' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6), date: date, branch: branch, staff: staff,
-        victim: normSpace(u.victim), kind: u.kind, route: normSpace(u.route), firstDate: normSpace(u.firstDate),
+        victim: normSpace(u.victim), kind: u.kind, route: normSpace(u.route), firstDate: normSpace(underFdValue(u)),
         job: normSpace(u.job), diag: normSpace(u.diag), note: normSpace(u.note), req: normSpace(u.req),
         sample: false, createdAt: now + i
       });
@@ -2662,6 +2665,23 @@
   }
 
 
+  /* ---------- Ⅳ. 수치미달 초진일 기본값 = 보고일 ---------- */
+  /* 초진일 칸은 Ⅳ. 수치미달 본문에 있고, 기본값은 보고일(state.draft.date)이다.
+     · 사용자가 직접 고치거나 지우면 _fdManual = true → 그 값(빈 값 포함)을 그대로 유지한다.
+     · 손대지 않은 행은 보고일이 바뀔 때 새 보고일을 따라간다. */
+  function underFdDefault() {
+    return (state.draft && state.draft.date) || todayStr();
+  }
+  function underFdValue(u) {
+    if (!u) return underFdDefault();
+    if (u._fdManual) return String(u.firstDate == null ? '' : u.firstDate);
+    return underFdDefault();
+  }
+  function underFdInput(u, v) {
+    u._fdManual = true;
+    u.firstDate = String(v == null ? '' : v);
+  }
+
   /* ---------- 텔레그램 프로필 → 담당자 자동 고정 ---------- */
   /* 텔레그램이 알려 주는 프로필(initDataUnsafe.user)에서만 이름을 읽는다. 없으면 빈 값 → 직접 입력 유지 */
   function tgUser() {
@@ -3028,6 +3048,7 @@
       state.draft.date = $('#fDate').value || todayStr();
       loadSchedForDate(state.draft.date);
       renderAll();
+      renderUnders();
     });
     $('#fVictim').addEventListener('input', function () {
       state.draft.victim = $('#fVictim').value;
