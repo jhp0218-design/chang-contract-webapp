@@ -2189,7 +2189,7 @@
   function autoGrow(ta) {
     ta.style.height = 'auto';
     /* 가로 스크롤(TSV 등)이 생기면 그 높이만큼 더 잡아 아래 줄이 잘리지 않게 한다 */
-    var extra = (ta.scrollWidth > ta.clientWidth + 1) ? 14 : 2;
+    var extra = (ta.scrollWidth > ta.clientWidth + 1) ? 24 : 2;
     var h = ta.scrollHeight + extra;
     ta.style.height = Math.max(44, h) + 'px';
   }
