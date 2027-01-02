@@ -71,9 +71,20 @@
   .top h1 { margin: 0; font-size: 21px; font-weight: 700; letter-spacing: -0.01em; text-wrap: balance; }
   .top-sub { margin: 4px 0 0; font-size: 13px; color: var(--quiet); }
 
-  .layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .side { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
-  .layout > *, .side > * { min-width: 0; }
+  /* 2탭(현장 입력 / 일일보고 마감) */
+  .tabs { position: sticky; top: 0; z-index: 6; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; background: var(--ground); padding: 6px 0 10px; margin: -6px 0 4px; }
+  .tab-btn {
+    appearance: none; -webkit-appearance: none; border: 0; border-radius: 14px; min-height: 48px; padding: 0 8px;
+    background: var(--fill); color: var(--quiet); font: inherit; font-size: 15px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+    transition: transform .12s ease-out, background-color .15s ease-out, color .15s ease-out;
+  }
+  .tab-btn:active { transform: scale(.97); }
+  .tab-btn[aria-selected="true"] { background: var(--key); color: var(--on-key); }
+  .tab-panel { display: grid; gap: 12px; min-width: 0; }
+  .panel-close-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; }
+  .col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; min-width: 0; align-content: start; }
+  .col-full { min-width: 0; }
 
   .card { background: var(--card); border-radius: 20px; padding: 18px 16px; }
   .card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; }
@@ -113,7 +124,7 @@
   .field { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
   .lab { display: flex; align-items: center; gap: 4px; font-size: 12.5px; font-weight: 600; color: var(--quiet); }
   .opt { font-style: normal; font-weight: 500; font-size: 11.5px; color: var(--faint); }
-  input[type="text"], input[type="date"], select {
+  input[type="text"], input[type="tel"], input[type="date"], select, textarea {
     width: 100%; min-width: 0; min-height: 44px; border: 0; border-radius: 12px;
     background: var(--fill); color: var(--text);
     padding: 10px 12px; font: inherit; font-size: 15px; line-height: 1.4;
@@ -270,10 +281,45 @@
   .edit { display: grid; gap: 10px; margin-top: 10px; padding-top: 2px; }
   .edit .preview { margin-top: 2px; }
 
+
+  /* 탭 1 내부 1탭 구분 (Ⅱ / Ⅲ / Ⅳ) */
+  .seg.subpills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); width: 100%; margin-top: 14px; }
+  .seg.subpills .seg-btn { justify-content: center; padding: 0 4px; font-size: 13.5px; white-space: nowrap; }
+  .subpanel { margin-top: 14px; }
+
+  /* 접이식 상세 (기본 접힘) */
+  details.more { background: var(--fill); border-radius: 12px; padding: 0 12px; }
+  details.more > summary { min-height: 44px; display: flex; align-items: center; gap: 6px; font-size: 13.5px; font-weight: 600; color: var(--quiet); cursor: pointer; list-style: none; }
+  details.more > summary::-webkit-details-marker { display: none; }
+  details.more > summary .more-n { margin-left: auto; font-size: 12.5px; font-weight: 600; }
+  details.more > summary .glyph { color: var(--quiet); transition: transform .15s ease-out; }
+  details.more[open] > summary .glyph { transform: rotate(180deg); }
+  .more-body { display: grid; gap: 10px; padding: 2px 0 12px; }
+
+  /* 현장 입력 상단 3칸(지사·담당자·보고일) */
+  .head-grid.compact { grid-template-columns: minmax(60px, .78fr) minmax(0, 1fr) minmax(116px, 1.3fr); gap: 8px; }
+  .head-grid.compact .lab { font-size: 11.5px; }
+  .head-grid.compact select, .head-grid.compact input { padding: 10px 8px; font-size: 14.5px; }
+  .head-grid.compact .sel-wrap select { padding-right: 22px; }
+  .head-grid.compact .sel-ico { right: 2px; width: 18px; height: 18px; margin-top: -9px; }
+  .save-status { margin: 10px 0 0; font-size: 13px; font-weight: 600; color: var(--green); }
+
+  /* Ⅰ. 영업일정 4칸 (탭 2): 오전 · 오후 · 카택스 운행요약 · 특이사항 */
+  .sched-slots { display: grid; gap: 14px; margin-top: 14px; }
+  textarea.note-text { display: block; width: 100%; border-radius: 12px; background: var(--fill); color: var(--text); padding: 11px 12px; font: inherit; font-size: 15px; line-height: 1.5; resize: none; overflow: hidden; outline: none; min-height: 52px; }
+  textarea.note-text::placeholder { color: var(--faint); opacity: 1; }
+  .cartax { border: 1px dashed var(--faint); border-radius: 12px; padding: 11px 12px; font-size: 13px; line-height: 1.5; color: var(--quiet); background: var(--fill); }
+  .today-empty { margin: 12px 0 2px; font-size: 13.5px; color: var(--quiet); }
+  .today-grp { margin-top: 12px; }
+  .today-grp h3 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--quiet); }
+  .today-line { margin: 0; padding: 5px 0; font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; border-top: 1px solid var(--fill); }
+
   @media (min-width: 920px) {
     .wrap { max-width: 1080px; padding: 22px 24px calc(40px + env(safe-area-inset-bottom)); }
-    .layout { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-    .summary { grid-column: 1 / -1; }
+    .panel-close-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+    .col-full { grid-column: 1 / -1; }
+    .col { gap: 16px; }
+    #panelField { width: 100%; max-width: 660px; margin: 0 auto; }
     .cats { grid-template-columns: repeat(7, minmax(0, 1fr)); }
     .card { padding: 22px 22px; }
   }
@@ -295,43 +341,21 @@
     <p class="top-sub">노무법인 창 영업본부 · 오늘 <span id="topToday"></span></p>
   </header>
 
-  <div class="layout">
-    <!-- 집계 개요 -->
-    <section class="card summary" aria-labelledby="summaryTitle">
-      <div class="card-head">
-        <h2 id="summaryTitle">집계 개요</h2>
-        <div class="seg" id="periodSeg" role="group" aria-label="집계 기간">
-          <button type="button" class="seg-btn" aria-pressed="false" data-period="today">오늘 <span class="seg-n">0</span></button>
-          <button type="button" class="seg-btn" aria-pressed="false" data-period="month">이번 달 <span class="seg-n">0</span></button>
-          <button type="button" class="seg-btn" aria-pressed="false" data-period="all">전체 <span class="seg-n">0</span></button>
-        </div>
-      </div>
-      <div class="sum-main">
-        <div>
-          <div class="sum-cap">인정 영업건수</div>
-          <div class="sum-num"><span id="sumWeight">0.0</span><span class="unit">건</span></div>
-        </div>
-        <div class="sum-side">
-          <div>총 사건 <b id="sumTotal">0</b>건</div>
-          <div>파기 <b id="sumCancelled">0</b>건</div>
-        </div>
-      </div>
-      <p class="note">영업·공동인계영업만 인정 · 일반 진폐 0.5건 / 진폐상향 1.0건</p>
-      <p class="note" id="sumOther"></p>
-      <p class="cats-lab">사건구분별 인정건수</p>
-      <div class="cats" id="sumCats" aria-label="사건구분별 인정건수"></div>
-      <p class="note" id="sumSampleNote" hidden></p>
-    </section>
+  <nav class="tabs" role="tablist" aria-label="입력 화면">
+    <button type="button" class="tab-btn" role="tab" id="tabField" aria-selected="true" aria-controls="panelField">⚡ 현장 입력</button>
+    <button type="button" class="tab-btn" role="tab" id="tabClose" aria-selected="false" aria-controls="panelClose">📋 일일보고 마감</button>
+  </nav>
 
-    <!-- 계약 입력 -->
+  <!-- 탭 1 · 현장 입력 (기본) -->
+  <section class="tab-panel" id="panelField" role="tabpanel" aria-labelledby="tabField">
     <section class="card form" aria-labelledby="formTitle">
       <div class="card-head">
-        <h2 id="formTitle">일일보고 입력</h2>
-        <span class="q">다우오피스 순서 Ⅰ → Ⅳ</span>
+        <h2 id="formTitle">현장 입력</h2>
+        <span class="q">Ⅱ · Ⅲ · Ⅳ</span>
       </div>
 
       <div class="form-top">
-        <div class="head-grid">
+        <div class="head-grid compact">
           <label class="field">
             <span class="lab">지사</span>
             <span class="sel-wrap">
@@ -358,30 +382,14 @@
         </div>
       </div>
 
-      <!-- Ⅰ. 영업일정 -->
-      <section class="sec" aria-labelledby="secSchedTitle">
-        <div class="sec-head">
-          <h3 id="secSchedTitle">Ⅰ. 영업일정</h3>
-          <span class="q">선택 · 오전 / 오후</span>
-        </div>
-        <div class="grid2">
-          <label class="field">
-            <span class="lab">오전</span>
-            <input id="fSchAm" type="text" placeholder="예: △△대병원 영업" autocomplete="off">
-          </label>
-          <label class="field">
-            <span class="lab">오후</span>
-            <input id="fSchPm" type="text" placeholder="예: △△대병원 상담" autocomplete="off">
-          </label>
-        </div>
-        <label class="field">
-          <span class="lab">일정 특이사항</span>
-          <input id="fSchNote" type="text" placeholder="예: 오후 3시 지사 회의" autocomplete="off">
-        </label>
-      </section>
+      <div class="seg subpills" id="subSeg" role="group" aria-label="현장 입력 구분">
+        <button type="button" class="seg-btn" data-sub="lead" aria-pressed="false">Ⅱ 영업 사건</button>
+        <button type="button" class="seg-btn" data-sub="contract" aria-pressed="true">Ⅲ 계약 사건</button>
+        <button type="button" class="seg-btn" data-sub="under" aria-pressed="false">Ⅳ 수치미달</button>
+      </div>
 
       <!-- Ⅱ. 영업 사건 -->
-      <section class="sec" aria-labelledby="secLeadTitle">
+      <section class="sec subpanel" id="subLead" aria-labelledby="secLeadTitle" hidden>
         <div class="sec-head">
           <h3 id="secLeadTitle">Ⅱ. 영업 사건</h3>
           <span class="q">상담·영업 중 · 인정건수 미포함</span>
@@ -393,7 +401,7 @@
       </section>
 
       <!-- Ⅲ. 계약 사건 -->
-      <section class="sec" aria-labelledby="secContractTitle">
+      <section class="sec subpanel" id="subContract" aria-labelledby="secContractTitle">
         <div class="sec-head">
           <h3 id="secContractTitle">Ⅲ. 계약 사건</h3>
           <span class="q" id="draftTotal">인정 0.0건</span>
@@ -414,7 +422,7 @@
       </section>
 
       <!-- Ⅳ. 수치미달 -->
-      <section class="sec" aria-labelledby="secUnderTitle">
+      <section class="sec subpanel" id="subUnder" aria-labelledby="secUnderTitle" hidden>
         <div class="sec-head">
           <h3 id="secUnderTitle">Ⅳ. 수치미달</h3>
           <span class="q">초진 수치미달 · 선택</span>
@@ -425,8 +433,9 @@
         </button>
       </section>
 
-      <p class="err form-err" id="formErr" hidden></p>
-      <button type="button" class="btn btn-primary" id="saveBtn">저장 &amp; 보고문 생성</button>
+      <p class="err form-err" id="formErrField" hidden></p>
+      <button type="button" class="btn btn-primary" id="saveBtn">저장</button>
+      <p class="save-status" id="saveStatus" hidden role="status"></p>
 
       <details class="guide">
         <summary>
@@ -471,60 +480,133 @@
         </div>
       </details>
     </section>
+  </section>
 
-    <div class="side">
-      <!-- 보고문 -->
-      <section class="card output" id="outputCard" hidden tabindex="-1" aria-labelledby="outTitle">
+  <!-- 탭 2 · 일일보고 마감 (사무실) -->
+  <section class="tab-panel" id="panelClose" role="tabpanel" aria-labelledby="tabClose" hidden>
+    <div class="panel-close-grid">
+      <!-- 집계 개요 -->
+      <section class="card summary col-full" aria-labelledby="summaryTitle">
         <div class="card-head">
-          <h2 id="outTitle">보고문</h2>
-          <span class="q" id="outMeta"></span>
+          <h2 id="summaryTitle">집계 개요</h2>
+          <div class="seg" id="periodSeg" role="group" aria-label="집계 기간">
+            <button type="button" class="seg-btn" aria-pressed="false" data-period="today">오늘 <span class="seg-n">0</span></button>
+            <button type="button" class="seg-btn" aria-pressed="false" data-period="month">이번 달 <span class="seg-n">0</span></button>
+            <button type="button" class="seg-btn" aria-pressed="false" data-period="all">전체 <span class="seg-n">0</span></button>
+          </div>
         </div>
+        <div class="sum-main">
+          <div>
+            <div class="sum-cap">인정 영업건수</div>
+            <div class="sum-num"><span id="sumWeight">0.0</span><span class="unit">건</span></div>
+          </div>
+          <div class="sum-side">
+            <div>총 사건 <b id="sumTotal">0</b>건</div>
+            <div>파기 <b id="sumCancelled">0</b>건</div>
+          </div>
+        </div>
+        <p class="note">영업·공동인계영업만 인정 · 일반 진폐 0.5건 / 진폐상향 1.0건</p>
+        <p class="note" id="sumOther"></p>
+        <p class="cats-lab">사건구분별 인정건수</p>
+        <div class="cats" id="sumCats" aria-label="사건구분별 인정건수"></div>
+        <p class="note" id="sumSampleNote" hidden></p>
+      </section>
+
+      <div class="col">
+        <!-- Ⅰ. 영업일정 -->
+        <section class="card" aria-labelledby="secSchedTitle">
+          <div class="card-head">
+            <h2 id="secSchedTitle">Ⅰ. 영업일정</h2>
+            <span class="q">사무실 마감 · 다우오피스 일정</span>
+          </div>
+          <div class="sched-slots">
+            <div class="grid2">
+              <label class="field">
+                <span class="lab">오전</span>
+                <input id="fSchAm" type="text" placeholder="예: △△대병원 영업" autocomplete="off">
+              </label>
+              <label class="field">
+                <span class="lab">오후</span>
+                <input id="fSchPm" type="text" placeholder="예: △△대병원 상담" autocomplete="off">
+              </label>
+            </div>
+            <div class="field">
+              <span class="lab">카택스 운행요약 (본인 동의자 전용)</span>
+              <div class="cartax" id="cartaxBox">3단계 연동 예정 · 정차 구간별 요약(시간대 · 출발구→도착구 · km)만 동의자 본인 화면에 표시 · 상세 번지/실시간 좌표 제외 · 관리자 봇 전송 안 함</div>
+            </div>
+            <label class="field">
+              <span class="lab">특이사항</span>
+              <textarea id="fSchNote" class="note-text" rows="2" spellcheck="false" placeholder="예: 오후 3시 지회의" aria-label="Ⅰ. 영업일정 특이사항"></textarea>
+            </label>
+          </div>
+          <p class="err form-err" id="formErrClose" hidden></p>
+          <button type="button" class="btn btn-primary" id="saveCloseBtn">저장 &amp; 보고문 생성</button>
+        </section>
+
+        <!-- 오늘 저장된 Ⅱ·Ⅲ·Ⅳ 실시간 요약 -->
+        <section class="card" id="todayPrevCard" aria-labelledby="todayPrevTitle">
+          <div class="card-head">
+            <h2 id="todayPrevTitle">오늘 저장된 Ⅱ · Ⅲ · Ⅳ</h2>
+            <span class="q" id="todayPrevMeta"></span>
+          </div>
+          <div id="todayPrev"></div>
+        </section>
+      </div>
+
+      <div class="col">
+        <!-- 보고문 -->
+        <section class="card output" id="outputCard" hidden tabindex="-1" aria-labelledby="outTitle">
+          <div class="card-head">
+            <h2 id="outTitle">보고문</h2>
+            <span class="q" id="outMeta"></span>
+          </div>
         <button type="button" class="btn btn-send" id="tgSendBtn" hidden>
           <span data-label>텔레그램으로 전송</span>
         </button>
         <p class="note tg-note" id="tgSendNote" hidden>위 계약을 이 봇으로 보내 자동 기록합니다. (자동 기록 연결 전에는 복사 버튼을 사용해 주세요)</p>
-        <div class="out-block">
-          <div class="out-head">
-            <h3>다우오피스 일일보고 텍스트</h3>
-            <button type="button" class="btn-copy" data-copy="report">
-              <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
-            </button>
+          <div class="out-block">
+            <div class="out-head">
+              <h3>다우오피스 일일보고 텍스트</h3>
+              <button type="button" class="btn-copy" data-copy="report">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
+              </button>
+            </div>
+            <p class="note" style="margin-top:0; margin-bottom:6px">Ⅰ. 영업일정 → Ⅱ. 영업 사건 → Ⅲ. 계약 사건 → Ⅳ. 수치미달 순서</p>
+            <textarea id="outReport" class="out-text" readonly rows="6" spellcheck="false" aria-label="다우오피스 일일보고 텍스트"></textarea>
           </div>
-          <p class="note" style="margin-top:0; margin-bottom:6px">Ⅰ. 영업일정 → Ⅱ. 영업 사건 → Ⅲ. 계약 사건 → Ⅳ. 수치미달 순서</p>
-          <textarea id="outReport" class="out-text" readonly rows="6" spellcheck="false" aria-label="다우오피스 일일보고 텍스트"></textarea>
-        </div>
-        <div class="out-block" id="tsvBlock">
-          <div class="out-head">
-            <h3>엑셀 붙여넣기 (TSV · 탭 구분)</h3>
-            <button type="button" class="btn-copy" data-copy="tsv">
-              <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
-            </button>
+          <div class="out-block" id="tsvBlock">
+            <div class="out-head">
+              <h3>엑셀 붙여넣기 (TSV · 탭 구분)</h3>
+              <button type="button" class="btn-copy" data-copy="tsv">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-check"></use></svg><span data-label>복사</span>
+              </button>
+            </div>
+            <p class="note" style="margin-top:0; margin-bottom:6px">Ⅲ. 계약 사건 기준 · 열 순서: 연번 · 재해자명 · 사건구분 · 수임경로 · 계약조건 · 직업력 · 진단내용 · 특이사항 · 요청사항</p>
+            <textarea id="outTsv" class="out-text" readonly rows="2" wrap="off" spellcheck="false" aria-label="엑셀 붙여넣기용 TSV 행"></textarea>
           </div>
-          <p class="note" style="margin-top:0; margin-bottom:6px">Ⅲ. 계약 사건 기준 · 열 순서: 연번 · 재해자명 · 사건구분 · 수임경로 · 계약조건 · 직업력 · 진단내용 · 특이사항 · 요청사항</p>
-          <textarea id="outTsv" class="out-text" readonly rows="2" wrap="off" spellcheck="false" aria-label="엑셀 붙여넣기용 TSV 행"></textarea>
-        </div>
-      </section>
+        </section>
 
-      <!-- 저장된 보고 -->
-      <section class="card listcard" aria-labelledby="listTitle">
-        <div class="card-head">
-          <h2 id="listTitle">저장된 보고</h2>
-          <span class="q" id="listCount">0건</span>
-        </div>
-        <div class="list-actions">
-          <button type="button" class="btn btn-ghost" id="copyAllBtn">
-            <svg class="glyph" aria-hidden="true"><use href="#glyph-download"></use></svg><span data-label>전체 엑셀 복사 (TSV)</span>
-          </button>
-          <button type="button" class="btn btn-ghost" id="clearSamplesBtn" hidden>예시 지우기</button>
-        </div>
-        <div id="list"></div>
-        <div class="fallback" id="copyFallback" hidden>
-          <p class="note">자동 복사가 안 되는 화면입니다. 아래 텍스트를 길게 눌러 복사해 주세요.</p>
-          <textarea id="copyFallbackText" class="out-text" readonly wrap="off" spellcheck="false" aria-label="전체 엑셀 붙여넣기용 TSV"></textarea>
-        </div>
-      </section>
+        <!-- 저장된 보고 -->
+        <section class="card listcard" aria-labelledby="listTitle">
+          <div class="card-head">
+            <h2 id="listTitle">저장된 보고</h2>
+            <span class="q" id="listCount">0건</span>
+          </div>
+          <div class="list-actions">
+            <button type="button" class="btn btn-ghost" id="copyAllBtn">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-download"></use></svg><span data-label>전체 엑셀 복사 (TSV)</span>
+            </button>
+            <button type="button" class="btn btn-ghost" id="clearSamplesBtn" hidden>예시 지우기</button>
+          </div>
+          <div id="list"></div>
+          <div class="fallback" id="copyFallback" hidden>
+            <p class="note">자동 복사가 안 되는 화면입니다. 아래 텍스트를 길게 눌러 복사해 주세요.</p>
+            <textarea id="copyFallbackText" class="out-text" readonly wrap="off" spellcheck="false" aria-label="전체 엑셀 붙여넣기용 TSV"></textarea>
+          </div>
+        </section>
+      </div>
     </div>
-  </div>
+  </section>
 </div>
 <div id="live" class="sr-only" role="status" aria-live="polite"></div>
 
@@ -705,26 +787,41 @@
   function reportLine(e) {
     var segs = [cleanLine(e.victim) || '(이름 없음)', cleanLine(e.kind), cleanLine(genString(e))];
     if (cleanLine(e.contract)) segs.push('계약조건: ' + cleanLine(e.contract));
+    if (cleanLine(e.job)) segs.push('직업력: ' + cleanLine(e.job));
+    if (cleanLine(e.diag)) segs.push('진단내용: ' + cleanLine(e.diag));
     if (cleanLine(e.note)) segs.push('특이사항: ' + cleanLine(e.note));
+    if (cleanLine(e.req)) segs.push('요청사항: ' + cleanLine(e.req));
     segs.push('인정 ' + weightOf(e).toFixed(1) + '건');
     return '[' + cleanLine(e.branch) + '·' + cleanLine(e.staff) + '] ' + segs.join(' / ');
   }
 
-  /* Ⅱ. 영업 사건 / Ⅳ. 수치미달 한 줄: 번호. 재해자명 / 사건구분 [/ 지역·병원] / 비고 */
+  /* Ⅱ. 영업 사건 한 줄: 번호. 재해자명 / 사건구분 [/ 연락처] [/ 수임경로] [/ 지역·병원] [/ 상세…] */
   function leadLine(l, i) {
     var segs = [cleanLine(l.victim) || '(이름 없음)', cleanLine(l.kind)];
+    if (cleanLine(l.contact)) segs.push('연락처: ' + cleanLine(l.contact));
+    if (cleanLine(l.route)) segs.push('수임경로: ' + cleanLine(l.route));
     if (cleanLine(l.place)) segs.push(cleanLine(l.place));
-    if (cleanLine(l.note)) segs.push('비고: ' + cleanLine(l.note));
+    if (cleanLine(l.job)) segs.push('직업력: ' + cleanLine(l.job));
+    if (cleanLine(l.diag)) segs.push('진단내용: ' + cleanLine(l.diag));
+    if (cleanLine(l.note)) segs.push('특이사항: ' + cleanLine(l.note));
+    if (cleanLine(l.req)) segs.push('요청사항: ' + cleanLine(l.req));
     return (i + 1) + '. ' + segs.join(' / ');
   }
 
+  /* Ⅳ. 수치미달 한 줄: 번호. 재해자명 / 사건구분 [/ 영업경로] [/ 초진일] [/ 상세…] */
   function underLine(u, i) {
     var segs = [cleanLine(u.victim) || '(이름 없음)', cleanLine(u.kind)];
-    if (cleanLine(u.note)) segs.push('비고: ' + cleanLine(u.note));
+    if (cleanLine(u.route)) segs.push('영업경로: ' + cleanLine(u.route));
+    if (cleanLine(u.firstDate)) segs.push('초진일: ' + cleanLine(u.firstDate));
+    if (cleanLine(u.job)) segs.push('직업력: ' + cleanLine(u.job));
+    if (cleanLine(u.diag)) segs.push('진단내용: ' + cleanLine(u.diag));
+    if (cleanLine(u.note)) segs.push('특이사항: ' + cleanLine(u.note));
+    if (cleanLine(u.req)) segs.push('요청사항: ' + cleanLine(u.req));
     return (i + 1) + '. ' + segs.join(' / ');
   }
 
-  /* 다우오피스 일일보고: Ⅰ. 영업일정 → Ⅱ. 영업 사건 → Ⅲ. 계약 사건 → Ⅳ. 수치미달 */
+  /* 다우오피스 일일보고: Ⅰ. 영업일정 → Ⅱ. 영업 사건 → Ⅲ. 계약 사건 → Ⅳ. 수치미달
+     Ⅰ은 오전 · 오후 · 특이사항만. 카택스 운행요약 자리표시 문구는 보고문에 넣지 않는다. */
   function buildReport(info) {
     info = info || {};
     var out = [];
@@ -771,7 +868,7 @@
   function tsvRow(idx, e) {
     return [
       idx, cleanLine(e.victim), cleanLine(e.kind), cleanLine(genString(e)), cleanLine(e.contract),
-      '', '', cleanLine(e.note), ''
+      cleanLine(e.job), cleanLine(e.diag), cleanLine(e.note), cleanLine(e.req)
     ].join('\t');
   }
 
@@ -846,13 +943,13 @@
   }
 
   function newCase() {
-    return { kind: '난청', route: 'sales', detail: '', rate: '', vat: '', direct: '', contract: '', note: '' };
+    return { kind: '난청', route: 'sales', detail: '', rate: '', vat: '', direct: '', contract: '', job: '', diag: '', note: '', req: '' };
   }
   function newLead() {
-    return { victim: '', kind: '난청', place: '', note: '' };
+    return { victim: '', kind: '난청', route: '', contact: '', place: '', job: '', diag: '', note: '', req: '' };
   }
   function newUnder() {
-    return { victim: '', kind: '난청', note: '' };
+    return { victim: '', kind: '난청', route: '', firstDate: '', job: '', diag: '', note: '', req: '' };
   }
 
   /* 처음 한 번 보여 주는 예시 2건 (저장 안 됨 · 예시 지우기/실제 저장 시 사라짐) */
@@ -887,7 +984,8 @@
     leads: [],
     unders: [],
     period: 'today',
-    lastBatch: null,
+    tab: 'field',
+    sub: 'contract',
     editId: null,
     deleteId: null,
     draft: { branch: '서울', staff: '', date: todayStr(), victim: '', schedule: { am: '', pm: '', note: '' }, leads: [], unders: [], cases: [newCase()] }
@@ -915,7 +1013,10 @@
       detail: String(o.detail || ''),
       rate: rateVal, vat: vatVal, direct: directVal,
       contract: formatTerms(rateVal, vatVal, directVal),
+      job: String(o.job || ''),
+      diag: String(o.diag || ''),
       note: String(o.note || ''),
+      req: String(o.req || ''),
       cancelled: !!o.cancelled,
       prevRoute: o.prevRoute || null,
       sample: !!o.sample,
@@ -931,8 +1032,13 @@
       staff: String(o.staff || ''),
       victim: String(o.victim || ''),
       kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
+      route: String(o.route || ''),
+      contact: String(o.contact || ''),
       place: String(o.place || ''),
+      job: String(o.job || ''),
+      diag: String(o.diag || ''),
       note: String(o.note || ''),
+      req: String(o.req || ''),
       sample: !!o.sample,
       createdAt: Number(o.createdAt) || 0
     };
@@ -946,7 +1052,12 @@
       staff: String(o.staff || ''),
       victim: String(o.victim || ''),
       kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
+      route: String(o.route || ''),
+      firstDate: String(o.firstDate || ''),
+      job: String(o.job || ''),
+      diag: String(o.diag || ''),
       note: String(o.note || ''),
+      req: String(o.req || ''),
       sample: !!o.sample,
       createdAt: Number(o.createdAt) || 0
     };
@@ -1039,40 +1150,34 @@
     return list.filter(function (x) { return inPeriod(x.date, period); }).sort(cmpDesc);
   }
 
-  /* Ⅰ. 영업일정은 날짜별로 하나 (sched_<보고일>) */
+  /* Ⅰ. 영업일정은 날짜별로 하나 (sched_<보고일>) — 오전 / 오후 / 특이사항 (카택스 운행요약은 저장하지 않음) */
   function readSched(date) {
     try {
       var raw = lsGet('sched_' + date);
       if (!raw) return null;
       var o = JSON.parse(raw);
       if (!o || typeof o !== 'object') return null;
-      return { date: String(o.date || date), branch: String(o.branch || ''), staff: String(o.staff || ''), am: String(o.am || ''), pm: String(o.pm || ''), note: String(o.note || ''), updatedAt: Number(o.updatedAt) || 0 };
+      return {
+        date: String(o.date || date),
+        branch: String(o.branch || ''),
+        staff: String(o.staff || ''),
+        am: String(o.am || ''),
+        pm: String(o.pm || ''),
+        note: String(o.note || ''),
+        updatedAt: Number(o.updatedAt) || 0
+      };
     } catch (e) { return null; }
   }
 
-  /* 보고문 범위: 방금 저장한 묶음(Ⅰ~Ⅳ) 또는 오늘 저장분 전체 */
+  /* 보고문 범위: 보고일(state.draft.date) 하루 전체 — Ⅰ. 영업일정 + Ⅱ·Ⅲ·Ⅳ 저장분 */
   function outputReportInfo() {
-    var b = state.lastBatch;
-    if (b && (b.entryIds.length || b.leadIds.length || b.underIds.length || b.schedule)) {
-      var eMap = {}, lMap = {}, uMap = {};
-      state.entries.forEach(function (e) { eMap[e.id] = e; });
-      state.leads.forEach(function (l) { lMap[l.id] = l; });
-      state.unders.forEach(function (u) { uMap[u.id] = u; });
-      return {
-        isBatch: true,
-        schedule: b.schedule || null,
-        contracts: b.entryIds.map(function (id) { return eMap[id]; }).filter(Boolean),
-        leads: b.leadIds.map(function (id) { return lMap[id]; }).filter(Boolean),
-        under: b.underIds.map(function (id) { return uMap[id]; }).filter(Boolean)
-      };
-    }
-    var today = todayStr();
+    var date = (state.draft && state.draft.date) || todayStr();
     return {
-      isBatch: false,
-      schedule: readSched(today),
-      contracts: state.entries.filter(function (e) { return e.date === today; }).sort(cmpAsc),
-      leads: state.leads.filter(function (l) { return l.date === today; }).sort(cmpAsc),
-      under: state.unders.filter(function (u) { return u.date === today; }).sort(cmpAsc)
+      date: date,
+      schedule: readSched(date),
+      contracts: state.entries.filter(function (e) { return e.date === date; }).sort(cmpAsc),
+      leads: state.leads.filter(function (l) { return l.date === date; }).sort(cmpAsc),
+      under: state.unders.filter(function (u) { return u.date === date; }).sort(cmpAsc)
     };
   }
 
@@ -1097,6 +1202,7 @@
   }
 
   function fieldInput(label, opts) {
+    opts = opts || {};
     var f = el('label', 'field');
     var lab = el('span', 'lab');
     lab.appendChild(document.createTextNode(label));
@@ -1197,6 +1303,27 @@
     return box;
   }
 
+  /* 접이식 상세 블록 (기본 접힘) */
+  function detailSummary() {
+    var d = document.createElement('details');
+    d.className = 'more';
+    var sum = document.createElement('summary');
+    sum.appendChild(el('span', 'more-t', '상세 내용 추가 (선택)'));
+    var n = el('span', 'more-n', '');
+    sum.appendChild(n);
+    sum.appendChild(svgUse('chevron-down'));
+    d.appendChild(sum);
+    d._body = el('div', 'more-body');
+    d.appendChild(d._body);
+    d._countEl = n;
+    return d;
+  }
+  function paintMoreCount(d, model, keys) {
+    var n = 0;
+    keys.forEach(function (k) { if (normSpace(model[k])) n += 1; });
+    d._countEl.textContent = n ? n + '개 입력됨' : '';
+  }
+
   function buildCaseBlock(c, idx, refs) {
     var wrap = el('div', 'case');
     wrap.dataset.idx = String(idx);
@@ -1238,17 +1365,23 @@
 
     wrap.appendChild(buildTermsBlock(c, updateDraftPreview));
 
-    wrap.appendChild(fieldInput('특이사항', {
-      value: c.note, optional: true, placeholder: '예: 기존재해자',
-      onInput: function (v) { c.note = v; updateDraftPreview(); }
-    }));
-
     var prev = el('div', 'preview');
     var pStr = el('span', 'preview-str', '');
     var pWt = el('span', 'preview-wt', '');
     prev.appendChild(pStr);
     prev.appendChild(pWt);
     wrap.appendChild(prev);
+
+    /* 접이식 상세 (기본 접힘) — Ⅲ. 계약 사건: 직업력·진단내용·특이사항·요청사항 (연락처 없음) */
+    var more = detailSummary();
+    var keys = ['job', 'diag', 'note', 'req'];
+    function cntCase() { paintMoreCount(more, c, keys); }
+    more._body.appendChild(fieldInput('직업력', { value: c.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { c.job = v; cntCase(); } }));
+    more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: c.diag, optional: true, placeholder: '예: 좌측 감각신경성 난청 · 청력 45dB', onInput: function (v) { c.diag = v; cntCase(); } }));
+    more._body.appendChild(fieldInput('특이사항', { value: c.note, optional: true, placeholder: '예: 기존재해자', onInput: function (v) { c.note = v; updateDraftPreview(); cntCase(); } }));
+    more._body.appendChild(fieldInput('요청사항', { value: c.req, optional: true, placeholder: '예: 진료기록 발송 요청', onInput: function (v) { c.req = v; cntCase(); } }));
+    cntCase();
+    wrap.appendChild(more);
 
     refs.hint = hint;
     refs.detailInput = detailField._input;
@@ -1285,15 +1418,26 @@
     head.appendChild(del);
     wrap.appendChild(head);
 
+    /* 최소 입력(15초 컷): 재해자명 · 사건구분 · 수임경로 */
     var g = el('div', 'grid2');
-    g.appendChild(fieldInput('재해자명', { value: l.victim, onInput: function (v) { l.victim = v; hideFormErr(); } }));
+    g.appendChild(fieldInput('재해자명', { value: l.victim, placeholder: '예: 홍길동', onInput: function (v) { l.victim = v; hideFormErr(); } }));
     g.appendChild(fieldSelect('사건구분', KIND_LIST.map(function (k) { return [k, k]; }), l.kind, function (v) { l.kind = v; }));
     wrap.appendChild(g);
 
-    var g2 = el('div', 'grid2');
-    g2.appendChild(fieldInput('지역·병원', { value: l.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { l.place = v; } }));
-    g2.appendChild(fieldInput('비고', { value: l.note, optional: true, placeholder: '예: 재상담 예정', onInput: function (v) { l.note = v; } }));
-    wrap.appendChild(g2);
+    wrap.appendChild(fieldInput('수임경로', { value: l.route, placeholder: '예: 영업(△△대병원)', onInput: function (v) { l.route = v; } }));
+
+    /* 접이식 상세 (기본 접힘) — Ⅱ. 영업 사건에서만 연락처 허용 */
+    var more = detailSummary();
+    var keys = ['contact', 'place', 'job', 'diag', 'note', 'req'];
+    function cntLead() { paintMoreCount(more, l, keys); }
+    more._body.appendChild(fieldInput('연락처', { value: l.contact, optional: true, type: 'tel', placeholder: '예: 010-0000-0000', onInput: function (v) { l.contact = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('지역·병원', { value: l.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { l.place = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('직업력', { value: l.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { l.job = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: l.diag, optional: true, placeholder: '예: 좌측 감각신경성 난청 · 청력 45dB', onInput: function (v) { l.diag = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('특이사항', { value: l.note, optional: true, placeholder: '예: 재상담 예정', onInput: function (v) { l.note = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('요청사항', { value: l.req, optional: true, placeholder: '예: 진료기록 발송 요청', onInput: function (v) { l.req = v; cntLead(); } }));
+    cntLead();
+    wrap.appendChild(more);
     return wrap;
   }
 
@@ -1318,11 +1462,25 @@
     head.appendChild(del);
     wrap.appendChild(head);
 
+    /* 최소 입력(15초 컷): 재해자명 · 사건구분 · 영업경로 */
     var g = el('div', 'grid2');
-    g.appendChild(fieldInput('재해자명', { value: u.victim, onInput: function (v) { u.victim = v; hideFormErr(); } }));
+    g.appendChild(fieldInput('재해자명', { value: u.victim, placeholder: '예: 홍길동', onInput: function (v) { u.victim = v; hideFormErr(); } }));
     g.appendChild(fieldSelect('사건구분', KIND_LIST.map(function (k) { return [k, k]; }), u.kind, function (v) { u.kind = v; }));
     wrap.appendChild(g);
-    wrap.appendChild(fieldInput('비고', { value: u.note, optional: true, placeholder: '예: FEV1 63 · 재검 예정', onInput: function (v) { u.note = v; } }));
+
+    wrap.appendChild(fieldInput('영업경로', { value: u.route, placeholder: '예: 영업(△△대병원)', onInput: function (v) { u.route = v; } }));
+
+    /* 접이식 상세 (기본 접힘) — Ⅳ. 수치미달: 초진일·직업력·진단내용·특이사항·요청사항 (연락처 없음) */
+    var more = detailSummary();
+    var keys = ['firstDate', 'job', 'diag', 'note', 'req'];
+    function cntUnder() { paintMoreCount(more, u, keys); }
+    more._body.appendChild(fieldInput('초진일', { type: 'date', value: u.firstDate, optional: true, onInput: function (v) { if (v) { u.firstDate = v; cntUnder(); } } }));
+    more._body.appendChild(fieldInput('직업력', { value: u.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { u.job = v; cntUnder(); } }));
+    more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: u.diag, optional: true, placeholder: '예: FEV1 63% · 추적검사 예정', onInput: function (v) { u.diag = v; cntUnder(); } }));
+    more._body.appendChild(fieldInput('특이사항', { value: u.note, optional: true, placeholder: '예: 재검 예정', onInput: function (v) { u.note = v; cntUnder(); } }));
+    more._body.appendChild(fieldInput('요청사항', { value: u.req, optional: true, placeholder: '예: 검사지 제출 요청', onInput: function (v) { u.req = v; cntUnder(); } }));
+    cntUnder();
+    wrap.appendChild(more);
     return wrap;
   }
 
@@ -1369,14 +1527,16 @@
   }
 
   function showFormErr(msg) {
-    var n = $('#formErr');
+    var n = document.getElementById(state.tab === 'field' ? 'formErrField' : 'formErrClose');
     if (!n) return;
     n.textContent = msg;
     n.hidden = false;
   }
   function hideFormErr() {
-    var n = $('#formErr');
-    if (n) { n.hidden = true; n.textContent = ''; }
+    ['formErrField', 'formErrClose'].forEach(function (id) {
+      var n = document.getElementById(id);
+      if (n) { n.hidden = true; n.textContent = ''; }
+    });
   }
 
   function announce(msg) {
@@ -1386,32 +1546,39 @@
     window.setTimeout(function () { n.textContent = msg; }, 30);
   }
 
-  function onSave() {
+  function leadHasContent(l) {
+    return !!(normSpace(l.victim) || normSpace(l.route) || normSpace(l.contact) || normSpace(l.place) || normSpace(l.job) || normSpace(l.diag) || normSpace(l.note) || normSpace(l.req));
+  }
+  function underHasContent(u) {
+    return !!(normSpace(u.victim) || normSpace(u.route) || normSpace(u.firstDate) || normSpace(u.job) || normSpace(u.diag) || normSpace(u.note) || normSpace(u.req));
+  }
+
+  function onSave(fromClose) {
     var fBranch = $('#fBranch'), fStaff = $('#fStaff'), fDate = $('#fDate'), fVictim = $('#fVictim');
     state.draft.branch = fBranch.value;
     state.draft.staff = fStaff.value;
     state.draft.date = fDate.value || todayStr();
     state.draft.victim = fVictim.value;
-    state.draft.schedule = { am: $('#fSchAm').value, pm: $('#fSchPm').value, note: $('#fSchNote').value };
+    state.draft.schedule = {
+      am: $('#fSchAm').value, pm: $('#fSchPm').value, note: $('#fSchNote').value
+    };
     clearErrs();
 
     var staff = state.draft.staff.trim();
     var victim = state.draft.victim.trim();
     var date = state.draft.date;
     var branch = state.draft.branch;
-    var ok = true;
-
-    if (!staff) { setErr('errStaff', '담당자 이름을 입력해 주세요.'); ok = false; }
 
     var caseHasContent = state.draft.cases.some(function (c) {
-      return !!(normSpace(c.detail) || normSpace(c.direct) || normSpace(c.note) || c.rate || c.vat);
+      return !!(normSpace(c.detail) || normSpace(c.direct) || normSpace(c.note) || normSpace(c.job) || normSpace(c.diag) || normSpace(c.req) || c.rate || c.vat);
     });
-    if (!victim && caseHasContent) { setErr('errVictim', 'Ⅲ. 계약 사건의 재해자명을 입력해 주세요.'); ok = false; }
 
-    var leadRows = state.draft.leads.filter(function (l) { return normSpace(l.victim) || normSpace(l.place) || normSpace(l.note); });
-    var underRows = state.draft.unders.filter(function (u) { return normSpace(u.victim) || normSpace(u.note); });
+    var leadRows = state.draft.leads.filter(leadHasContent);
+    var underRows = state.draft.unders.filter(underHasContent);
     var sch = {
-      am: normSpace(state.draft.schedule.am), pm: normSpace(state.draft.schedule.pm), note: normSpace(state.draft.schedule.note)
+      am: normSpace(state.draft.schedule.am),
+      pm: normSpace(state.draft.schedule.pm),
+      note: normSpace(state.draft.schedule.note)
     };
     var hasSched = !!(sch.am || sch.pm || sch.note);
     var hadSched = !!lsGet('sched_' + date);
@@ -1419,17 +1586,28 @@
 
     var missingLead = leadRows.filter(function (l) { return !normSpace(l.victim); }).length;
     var missingUnder = underRows.filter(function (u) { return !normSpace(u.victim); }).length;
+    var nothing = !hasContract && !hasSched && !hadSched && !leadRows.length && !underRows.length;
 
-    if (ok && missingLead) { showFormErr('Ⅱ. 영업 사건 ' + (missingLead === 1 ? '한 건' : missingLead + '건') + '에 재해자명이 비어 있습니다.'); ok = false; }
-    if (ok && missingUnder) { showFormErr('Ⅳ. 수치미달 ' + (missingUnder === 1 ? '한 건' : missingUnder + '건') + '에 재해자명이 비어 있습니다.'); ok = false; }
-    if (ok && !hasContract && !hasSched && !hadSched && !leadRows.length && !underRows.length) {
-      showFormErr('입력된 내용이 없습니다. Ⅰ~Ⅳ 중 하나 이상 입력해 주세요.'); ok = false;
-    }
-
-    if (!ok) {
-      if (!staff) fStaff.focus();
-      else if (!victim && caseHasContent) fVictim.focus();
-      else { var fe = $('#formErr'); if (fe && fe.scrollIntoView) fe.scrollIntoView({ block: 'center' }); }
+    /* 오류는 해당 입력이 있는 탭·구분으로 이동해서 보여 준다 */
+    if (!staff || missingLead || missingUnder || (!victim && caseHasContent) || nothing) {
+      if (missingLead) {
+        switchTab('field'); switchSub('lead');
+        showFormErr('Ⅱ. 영업 사건 ' + (missingLead === 1 ? '한 건' : missingLead + '건') + '에 재해자명이 비어 있습니다.');
+      } else if (missingUnder) {
+        switchTab('field'); switchSub('under');
+        showFormErr('Ⅳ. 수치미달 ' + (missingUnder === 1 ? '한 건' : missingUnder + '건') + '에 재해자명이 비어 있습니다.');
+      } else if (!staff) {
+        switchTab('field');
+        setErr('errStaff', '담당자 이름을 입력해 주세요.');
+        if (fStaff.focus) fStaff.focus();
+      } else if (!victim && caseHasContent) {
+        switchTab('field'); switchSub('contract');
+        setErr('errVictim', 'Ⅲ. 계약 사건의 재해자명을 입력해 주세요.');
+        if (fVictim.focus) fVictim.focus();
+      } else {
+        switchTab(fromClose ? 'close' : 'field');
+        showFormErr('입력된 내용이 없습니다. Ⅰ~Ⅳ 중 하나 이상 입력해 주세요.');
+      }
       announce('입력하지 않은 항목이 있습니다.');
       return;
     }
@@ -1444,7 +1622,7 @@
 
     var now = Date.now();
 
-    /* Ⅰ. 영업일정 — 날짜별 1건 */
+    /* Ⅰ. 영업일정 — 날짜별 1건 (오전 / 오후 / 특이사항) */
     if (hasSched) {
       lsSet('sched_' + date, JSON.stringify({ date: date, branch: branch, staff: staff, am: sch.am, pm: sch.pm, note: sch.note, updatedAt: now }));
     } else if (lsGet('sched_' + date)) {
@@ -1459,7 +1637,8 @@
         return normalizeEntry({
           id: id, date: date, branch: branch, staff: staff, victim: victim,
           kind: c.kind, route: c.route, detail: c.detail,
-          rate: c.rate, vat: c.vat, direct: c.direct, contract: formatTerms(c.rate, c.vat, c.direct), note: c.note,
+          rate: c.rate, vat: c.vat, direct: c.direct, contract: formatTerms(c.rate, c.vat, c.direct),
+          job: c.job, diag: c.diag, note: c.note, req: c.req,
           cancelled: false, prevRoute: null, sample: false, createdAt: now + i
         });
       });
@@ -1470,7 +1649,9 @@
     var leadBatch = leadRows.map(function (l, i) {
       return normalizeLead({
         id: 'l' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6), date: date, branch: branch, staff: staff,
-        victim: normSpace(l.victim), kind: l.kind, place: normSpace(l.place), note: normSpace(l.note), sample: false, createdAt: now + i
+        victim: normSpace(l.victim), kind: l.kind, route: normSpace(l.route), contact: normSpace(l.contact),
+        place: normSpace(l.place), job: normSpace(l.job), diag: normSpace(l.diag), note: normSpace(l.note), req: normSpace(l.req),
+        sample: false, createdAt: now + i
       });
     });
     leadBatch.forEach(saveLead);
@@ -1479,18 +1660,13 @@
     var underBatch = underRows.map(function (u, i) {
       return normalizeUnder({
         id: 'u' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6), date: date, branch: branch, staff: staff,
-        victim: normSpace(u.victim), kind: u.kind, note: normSpace(u.note), sample: false, createdAt: now + i
+        victim: normSpace(u.victim), kind: u.kind, route: normSpace(u.route), firstDate: normSpace(u.firstDate),
+        job: normSpace(u.job), diag: normSpace(u.diag), note: normSpace(u.note), req: normSpace(u.req),
+        sample: false, createdAt: now + i
       });
     });
     underBatch.forEach(saveUnder);
 
-    state.lastBatch = {
-      date: date,
-      schedule: hasSched ? { am: sch.am, pm: sch.pm, note: sch.note } : null,
-      entryIds: batch.map(function (e) { return e.id; }),
-      leadIds: leadBatch.map(function (l) { return l.id; }),
-      underIds: underBatch.map(function (u) { return u.id; })
-    };
     state.editId = null;
     state.deleteId = null;
     state.entries = loadEntries();
@@ -1498,22 +1674,37 @@
     state.unders = loadUnders();
 
     /* 입력칸 비우기: Ⅱ·Ⅲ·Ⅳ는 새로 입력, Ⅰ. 영업일정은 하루 하나라 그대로 둔다 */
-    fVictim.value = '';
     state.draft.victim = '';
+    fVictim.value = '';
     state.draft.cases = [newCase()];
-    state.draft.leads = [];
-    state.draft.unders = [];
+    state.draft.leads = (state.sub === 'lead') ? [newLead()] : [];
+    state.draft.unders = (state.sub === 'under') ? [newUnder()] : [];
     renderCases();
     renderLeads();
     renderUnders();
     renderAll();
 
-    var outCard = $('#outputCard');
-    if (!outCard.hidden) {
-      if (outCard.scrollIntoView) outCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      try { outCard.focus({ preventScroll: true }); } catch (e) {}
+    var savedParts = [];
+    if (batch.length) savedParts.push('계약 ' + batch.length + '건');
+    if (leadBatch.length) savedParts.push('영업 ' + leadBatch.length + '건');
+    if (underBatch.length) savedParts.push('수치미달 ' + underBatch.length + '건');
+    if (hasSched) savedParts.push('Ⅰ. 영업일정');
+
+    if (fromClose) {
+      var outCard = $('#outputCard');
+      if (!outCard.hidden) {
+        if (outCard.scrollIntoView) outCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        try { outCard.focus({ preventScroll: true }); } catch (e) {}
+      }
+      announce(outCard.hidden ? '저장했습니다.' : '저장했습니다. 보고문이 갱신되었습니다.');
+    } else {
+      var st = $('#saveStatus');
+      if (st) {
+        st.hidden = false;
+        st.textContent = '저장했습니다' + (savedParts.length ? ' · ' + savedParts.join(' · ') : '');
+      }
+      announce('저장했습니다.');
     }
-    announce(outCard.hidden ? '저장했습니다.' : '저장했습니다. 보고문이 생성되었습니다.');
   }
 
   /* ---------- summary ---------- */
@@ -1584,11 +1775,13 @@
       paintPreview();
       if (itemEl && itemEl._sync) itemEl._sync();
       renderSummary();
+      renderTodayPreview();
       renderOutput();
     }
     function liveSelect() {
       saveEntry(e);
       renderSummary();
+      renderTodayPreview();
       renderOutput();
       renderList();
     }
@@ -1617,10 +1810,16 @@
 
     box.appendChild(buildTermsBlock(e, live));
 
-    box.appendChild(fieldInput('특이사항', {
-      value: e.note, optional: true, placeholder: '예: 기존재해자',
-      onInput: function (v) { e.note = v; live(); }
-    }));
+    var more = detailSummary();
+    var keys = ['job', 'diag', 'note', 'req'];
+    if (keys.some(function (k) { return !!normSpace(e[k]); })) more.open = true;
+    function cntEdit() { paintMoreCount(more, e, keys); }
+    more._body.appendChild(fieldInput('직업력', { value: e.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { e.job = v; live(); cntEdit(); } }));
+    more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: e.diag, optional: true, placeholder: '예: 좌측 감각신경성 난청 · 청력 45dB', onInput: function (v) { e.diag = v; live(); cntEdit(); } }));
+    more._body.appendChild(fieldInput('특이사항', { value: e.note, optional: true, placeholder: '예: 기존재해자', onInput: function (v) { e.note = v; live(); cntEdit(); } }));
+    more._body.appendChild(fieldInput('요청사항', { value: e.req, optional: true, placeholder: '예: 진료기록 발송 요청', onInput: function (v) { e.req = v; live(); cntEdit(); } }));
+    cntEdit();
+    box.appendChild(more);
 
     box.appendChild(preview);
 
@@ -1663,7 +1862,10 @@
     function paintExtra() {
       var parts = [];
       if (e.contract) parts.push('계약조건: ' + e.contract);
+      if (e.job) parts.push('직업력: ' + e.job);
+      if (e.diag) parts.push('진단내용: ' + e.diag);
       if (e.note) parts.push('특이사항: ' + e.note);
+      if (e.req) parts.push('요청사항: ' + e.req);
       extraEl.textContent = parts.join(' · ');
       extraEl.hidden = parts.length === 0;
     }
@@ -1751,8 +1953,15 @@
 
     function paintExtra() {
       var parts = [];
+      if (type === 'lead' && o.route) parts.push('수임경로: ' + o.route);
+      if (type === 'lead' && o.contact) parts.push('연락처: ' + o.contact);
       if (type === 'lead' && o.place) parts.push('지역·병원: ' + o.place);
-      if (o.note) parts.push('비고: ' + o.note);
+      if (type === 'under' && o.route) parts.push('영업경로: ' + o.route);
+      if (type === 'under' && o.firstDate) parts.push('초진일: ' + o.firstDate);
+      if (o.job) parts.push('직업력: ' + o.job);
+      if (o.diag) parts.push('진단내용: ' + o.diag);
+      if (o.note) parts.push('특이사항: ' + o.note);
+      if (o.req) parts.push('요청사항: ' + o.req);
       extraEl.textContent = parts.join(' · ');
       extraEl.hidden = parts.length === 0;
     }
@@ -1813,6 +2022,7 @@
     function live() {
       if (type === 'lead') saveLead(o); else saveUnder(o);
       if (itemEl && itemEl._sync) itemEl._sync();
+      renderTodayPreview();
       renderOutput();
     }
     var g = el('div', 'grid2');
@@ -1820,13 +2030,28 @@
     g.appendChild(fieldSelect('사건구분', KIND_LIST.map(function (k) { return [k, k]; }), o.kind, function (v) { o.kind = v; live(); }));
     box.appendChild(g);
     if (type === 'lead') {
-      var g2 = el('div', 'grid2');
-      g2.appendChild(fieldInput('지역·병원', { value: o.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { o.place = v; live(); } }));
-      g2.appendChild(fieldInput('비고', { value: o.note, optional: true, placeholder: '예: 재상담 예정', onInput: function (v) { o.note = v; live(); } }));
-      box.appendChild(g2);
+      box.appendChild(fieldInput('수임경로', { value: o.route, optional: true, placeholder: '예: 영업(△△대병원)', onInput: function (v) { o.route = v; live(); } }));
     } else {
-      box.appendChild(fieldInput('비고', { value: o.note, optional: true, placeholder: '예: FEV1 63 · 재검 예정', onInput: function (v) { o.note = v; live(); } }));
+      box.appendChild(fieldInput('영업경로', { value: o.route, optional: true, placeholder: '예: 영업(△△대병원)', onInput: function (v) { o.route = v; live(); } }));
     }
+
+    var more = detailSummary();
+    var keys = (type === 'lead') ? ['contact', 'place', 'job', 'diag', 'note', 'req'] : ['firstDate', 'job', 'diag', 'note', 'req'];
+    if (keys.some(function (k) { return !!normSpace(o[k]); })) more.open = true;
+    function cntMini() { paintMoreCount(more, o, keys); }
+    if (type === 'lead') {
+      more._body.appendChild(fieldInput('연락처', { value: o.contact, optional: true, type: 'tel', placeholder: '예: 010-0000-0000', onInput: function (v) { o.contact = v; live(); cntMini(); } }));
+      more._body.appendChild(fieldInput('지역·병원', { value: o.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { o.place = v; live(); cntMini(); } }));
+    } else {
+      more._body.appendChild(fieldInput('초진일', { type: 'date', value: o.firstDate, optional: true, onInput: function (v) { if (v) { o.firstDate = v; live(); cntMini(); } } }));
+    }
+    more._body.appendChild(fieldInput('직업력', { value: o.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { o.job = v; live(); cntMini(); } }));
+    more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: o.diag, optional: true, placeholder: '예: 좌측 감각신경성 난청 · 청력 45dB', onInput: function (v) { o.diag = v; live(); cntMini(); } }));
+    more._body.appendChild(fieldInput('특이사항', { value: o.note, optional: true, placeholder: '예: 재상담 예정', onInput: function (v) { o.note = v; live(); cntMini(); } }));
+    more._body.appendChild(fieldInput('요청사항', { value: o.req, optional: true, placeholder: '예: 진료기록 발송 요청', onInput: function (v) { o.req = v; live(); cntMini(); } }));
+    cntMini();
+    box.appendChild(more);
+
     var done = el('button', 'chip', '완료');
     done.type = 'button';
     done.addEventListener('click', function () { state.editId = null; renderList(); });
@@ -1846,10 +2071,6 @@
     arr.splice(idx, 1);
     state.deleteId = null;
     if (state.editId === id) state.editId = null;
-    if (state.lastBatch) {
-      var key = (type === 'lead') ? 'leadIds' : 'underIds';
-      state.lastBatch[key] = state.lastBatch[key].filter(function (x) { return x !== id; });
-    }
     renderAll();
     announce('삭제했습니다.');
   }
@@ -1928,9 +2149,6 @@
     state.entries.splice(idx, 1);
     state.deleteId = null;
     if (state.editId === id) state.editId = null;
-    if (state.lastBatch) {
-      state.lastBatch.entryIds = state.lastBatch.entryIds.filter(function (x) { return x !== id; });
-    }
     renderAll();
     announce('삭제했습니다.');
   }
@@ -1960,15 +2178,6 @@
     state.unders = state.unders.filter(function (u) { return !u.sample; });
     state.editId = null;
     state.deleteId = null;
-    if (state.lastBatch) {
-      var remainE = {}, remainL = {}, remainU = {};
-      state.entries.forEach(function (e) { remainE[e.id] = true; });
-      state.leads.forEach(function (l) { remainL[l.id] = true; });
-      state.unders.forEach(function (u) { remainU[u.id] = true; });
-      state.lastBatch.entryIds = state.lastBatch.entryIds.filter(function (x) { return remainE[x]; });
-      state.lastBatch.leadIds = state.lastBatch.leadIds.filter(function (x) { return remainL[x]; });
-      state.lastBatch.underIds = state.lastBatch.underIds.filter(function (x) { return remainU[x]; });
-    }
     renderAll();
     announce('예시를 지웠습니다.');
   }
@@ -1978,6 +2187,33 @@
     ta.style.height = 'auto';
     var h = ta.scrollHeight + 2;
     ta.style.height = Math.max(44, h) + 'px';
+  }
+
+  /* 탭 2: 보고일 하루 저장분 Ⅱ·Ⅲ·Ⅳ 실시간 요약 */
+  function renderTodayPreview() {
+    var info = outputReportInfo();
+    var host = $('#todayPrev');
+    if (!host) return;
+    host.textContent = '';
+    var total = info.leads.length + info.contracts.length + info.under.length;
+    var meta = $('#todayPrevMeta');
+    if (meta) meta.textContent = info.date + (total ? ' · 영업 ' + info.leads.length + ' · 계약 ' + info.contracts.length + ' · 미달 ' + info.under.length : '');
+    if (!total) {
+      host.appendChild(el('p', 'today-empty', '아직 저장된 Ⅱ·Ⅲ·Ⅳ가 없습니다. ⚡ 현장 입력 탭에서 기록하면 여기에 바로 모입니다.'));
+      return;
+    }
+    var groups = [
+      { title: 'Ⅱ. 영업 사건', items: info.leads, fmt: leadLine },
+      { title: 'Ⅲ. 계약 사건', items: info.contracts, fmt: reportLine },
+      { title: 'Ⅳ. 수치미달', items: info.under, fmt: underLine }
+    ];
+    groups.forEach(function (g) {
+      if (!g.items.length) return;
+      var box = el('div', 'today-grp');
+      box.appendChild(el('h3', '', g.title + ' · ' + g.items.length + '건'));
+      g.items.forEach(function (it, i) { box.appendChild(el('p', 'today-line', g.fmt(it, i))); });
+      host.appendChild(box);
+    });
   }
 
   function renderOutput() {
@@ -2003,7 +2239,8 @@
     if (info.contracts.length) parts.push('계약 ' + info.contracts.length);
     if (info.leads.length) parts.push('영업 ' + info.leads.length);
     if (info.under.length) parts.push('수치미달 ' + info.under.length);
-    $('#outMeta').textContent = (info.isBatch ? '방금 저장' : '오늘 저장분') + ' · ' + (parts.join(' · ') || '영업일정') + (hasSample ? ' · 예시 포함' : '');
+    var isToday = info.date === todayStr();
+    $('#outMeta').textContent = (isToday ? '오늘' : info.date + ' 보고') + ' · ' + (parts.join(' · ') || '영업일정') + (hasSample ? ' · 예시 포함' : '');
   }
 
   /* ---------- 복사 ---------- */
@@ -2082,6 +2319,7 @@
         kind: e.kind, route: e.route, detail: e.detail,
         contract: e.contract, note: e.note,
         terms: e.contract, termsRate: e.rate || '', termsVat: e.vat || '', termsDirect: e.direct || '', termsNote: e.note,
+        job: e.job || '', diag: e.diag || '', req: e.req || '',
         cancelled: !!e.cancelled, weight: weightOf(e), routeText: genString(e)
       };
     });
@@ -2091,13 +2329,16 @@
       entries: entries,
       contracts: entries,
       schedule: info.schedule ? { am: info.schedule.am || '', pm: info.schedule.pm || '', note: info.schedule.note || '' } : null,
-      salesLeads: info.leads.map(function (l) { return { id: l.id, victim: l.victim, kind: l.kind, place: l.place, note: l.note }; }),
-      underThreshold: info.under.map(function (u) { return { id: u.id, victim: u.victim, kind: u.kind, note: u.note }; }),
+      salesLeads: info.leads.map(function (l) { return { id: l.id, victim: l.victim, kind: l.kind, route: l.route || '', contact: l.contact || '', place: l.place, job: l.job || '', diag: l.diag || '', note: l.note, req: l.req || '' }; }),
+      underThreshold: info.under.map(function (u) { return { id: u.id, victim: u.victim, kind: u.kind, route: u.route || '', firstDate: u.firstDate || '', job: u.job || '', diag: u.diag || '', note: u.note, req: u.req || '' }; }),
       report: buildReport(info),
       tsv: buildTsv(info.contracts)
     };
     var s = JSON.stringify(payload);
+    /* 4KB 한도: 봇이 쓰는 entries(계약)를 끝까지 지키고, 계산된 글(TSV·보고문)을 먼저 떼어 낸 뒤
+       일정·영업·미달 같은 입력 데이터를 뗀다. */
     if (byteLen(s) > 4000) { delete payload.tsv; payload.truncated = true; s = JSON.stringify(payload); }
+    if (byteLen(s) > 4000) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
     if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
     if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
     if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
@@ -2106,7 +2347,6 @@
       payload.truncated = true;
       s = JSON.stringify(payload);
     }
-    if (byteLen(s) > 4000) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
     if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
     return byteLen(s) <= 4000 ? s : null;
   }
@@ -2137,8 +2377,46 @@
   /* ---------- wiring ---------- */
   function renderAll() {
     renderSummary();
+    renderTodayPreview();
     renderList();
     renderOutput();
+  }
+
+  function switchTab(name) {
+    state.tab = name === 'close' ? 'close' : 'field';
+    var isField = state.tab === 'field';
+    $('#tabField').setAttribute('aria-selected', isField ? 'true' : 'false');
+    $('#tabClose').setAttribute('aria-selected', isField ? 'false' : 'true');
+    $('#panelField').hidden = !isField;
+    $('#panelClose').hidden = isField;
+  }
+
+  /* 탭 1 내부 1탭 전환: Ⅱ 영업 사건 / Ⅲ 계약 사건(기본) / Ⅳ 수치미달 */
+  function switchSub(name) {
+    if (['lead', 'contract', 'under'].indexOf(name) < 0) name = 'contract';
+    state.sub = name;
+    $$('#subSeg .seg-btn').forEach(function (b) {
+      b.setAttribute('aria-pressed', b.dataset.sub === name ? 'true' : 'false');
+    });
+    document.getElementById('subLead').hidden = name !== 'lead';
+    document.getElementById('subContract').hidden = name !== 'contract';
+    document.getElementById('subUnder').hidden = name !== 'under';
+    if (name === 'lead' && !state.draft.leads.length) { state.draft.leads.push(newLead()); renderLeads(); }
+    if (name === 'under' && !state.draft.unders.length) { state.draft.unders.push(newUnder()); renderUnders(); }
+  }
+
+  function syncSchedInputs() {
+    var s = state.draft.schedule || { am: '', pm: '', note: '' };
+    $('#fSchAm').value = s.am || '';
+    $('#fSchPm').value = s.pm || '';
+    $('#fSchNote').value = s.note || '';
+    autoGrow($('#fSchNote'));
+  }
+
+  function loadSchedForDate(date) {
+    var sc = readSched(date);
+    state.draft.schedule = sc ? { am: sc.am, pm: sc.pm, note: sc.note } : { am: '', pm: '', note: '' };
+    syncSchedInputs();
   }
 
   function init() {
@@ -2154,16 +2432,11 @@
     state.leads = loadLeads();
     state.unders = loadUnders();
 
-    var sc = readSched(state.draft.date);
-    if (sc) state.draft.schedule = { am: sc.am, pm: sc.pm, note: sc.note };
-
     $('#fBranch').value = state.draft.branch;
     $('#fStaff').value = state.draft.staff;
     $('#fDate').value = state.draft.date;
     $('#fVictim').value = '';
-    $('#fSchAm').value = state.draft.schedule.am;
-    $('#fSchPm').value = state.draft.schedule.pm;
-    $('#fSchNote').value = state.draft.schedule.note;
+    loadSchedForDate(state.draft.date);
     renderCases();
     renderLeads();
     renderUnders();
@@ -2180,7 +2453,11 @@
       if (err && !err.hidden && state.draft.staff.trim()) { err.hidden = true; err.textContent = ''; }
       updateDraftPreview();
     });
-    $('#fDate').addEventListener('change', function () { state.draft.date = $('#fDate').value; });
+    $('#fDate').addEventListener('change', function () {
+      state.draft.date = $('#fDate').value || todayStr();
+      loadSchedForDate(state.draft.date);
+      renderAll();
+    });
     $('#fVictim').addEventListener('input', function () {
       state.draft.victim = $('#fVictim').value;
       var err = $('#errVictim');
@@ -2206,13 +2483,25 @@
       var last = $('#unders').lastElementChild;
       if (last && last.scrollIntoView) last.scrollIntoView({ block: 'nearest' });
     });
+
     ['fSchAm', 'fSchPm', 'fSchNote'].forEach(function (id) {
       var n = document.getElementById(id);
-      if (n) n.addEventListener('input', function () {
+      if (!n) return;
+      n.addEventListener('input', function () {
         hideFormErr();
+        if (id === 'fSchNote') autoGrow(n);
       });
     });
-    $('#saveBtn').addEventListener('click', onSave);
+
+    $$('.tab-btn').forEach(function (b) {
+      b.addEventListener('click', function () { switchTab(b.id === 'tabClose' ? 'close' : 'field'); });
+    });
+    $$('#subSeg .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () { switchSub(b.dataset.sub); });
+    });
+
+    $('#saveBtn').addEventListener('click', function () { onSave(false); });
+    $('#saveCloseBtn').addEventListener('click', function () { onSave(true); });
     $('#clearSamplesBtn').addEventListener('click', clearSamples);
 
     $$('#periodSeg .seg-btn').forEach(function (btn) {
