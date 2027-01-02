@@ -181,6 +181,11 @@
   .btn[disabled] { opacity: .45; }
   .btn-send { width: 100%; margin-top: 12px; background: #0F7FC4; color: #FFFFFF; font-size: 15px; }
   .tg-note { margin-top: 6px; }
+  .staff-lock { display: block; padding: 11px 12px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.4; }
+  .staff-lock-tag { font-weight: 500; font-size: 12.5px; color: var(--quiet); }
+  .staff-lock-note { display: block; margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--quiet); }
+  .tg-toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9999; margin: 0 auto; max-width: 560px; padding: 13px 14px; border-radius: 14px; background: #0F6B3F; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .28); }
+  .tg-toast.is-error { background: #B3261E; }
 
   .chip {
     appearance: none; -webkit-appearance: none; border: 0; background: var(--fill); color: var(--text);
@@ -378,6 +383,8 @@
           <label class="field">
             <span class="lab">담당자</span>
             <input id="fStaff" type="text" placeholder="예: 홍길동" autocomplete="name">
+            <span class="staff-lock" id="staffLock" hidden>🔒 <span id="staffLockName"></span> <span class="staff-lock-tag">(텔레그램 자동 인식)</span></span>
+            <span class="staff-lock-note" id="staffLockNote" hidden>정식 등록 후 봇 명단 기준 최종 고정 · 오입력/타인 명의 차단</span>
             <span class="err" id="errStaff" hidden></span>
           </label>
           <label class="field">
@@ -2658,7 +2665,53 @@
   }
 
 
+  /* ---------- 텔레그램 프로필 → 담당자 자동 고정 ---------- */
+  /* 텔레그램이 알려 주는 프로필(initDataUnsafe.user)에서만 이름을 읽는다. 없으면 빈 값 → 직접 입력 유지 */
+  function tgUser() {
+    try {
+      var wa = window.Telegram && window.Telegram.WebApp;
+      var u = wa && wa.initDataUnsafe && wa.initDataUnsafe.user;
+      if (u && (u.first_name || u.last_name || u.id != null)) return u;
+    } catch (e) {}
+    return null;
+  }
+
+  function tgUserName(u) {
+    if (!u) return '';
+    var f = String(u.first_name == null ? '' : u.first_name).trim();
+    var l = String(u.last_name == null ? '' : u.last_name).trim();
+    if (!f && !l) return '';
+    if (!f) return l;
+    if (!l) return f;
+    /* 한국 이름은 성+이름을 공백 없이 붙여 쓴다 */
+    if (/^[\uAC00-\uD7A3]+$/.test(f) && /^[\uAC00-\uD7A3]+$/.test(l) && (l + f).length <= 6) return l + f;
+    return f + ' ' + l;
+  }
+
+  /* 텔레그램 안에서 프로필 이름이 있으면 담당자 칸을 잠근다. 밖/이름 없음 → 편집 가능한 입력칸 그대로 (테스트 막지 않음) */
+  function tgLockStaff() {
+    var name = tgUserName(tgUser());
+    if (!name) return false;
+    var input = $('#fStaff'), lock = $('#staffLock'), note = $('#staffLockNote'), who = $('#staffLockName');
+    if (!input || !lock) return false;
+    /* 서버(Code_contract_bot.gs)도 EMPLOYEES(Telegram_ID) 명단으로 담당자·소속지사를 다시 고정한다 (data-lock) */
+    input.value = name;
+    state.draft.staff = name;
+    input.readOnly = true;
+    input.tabIndex = -1;
+    input.hidden = true;
+    input.setAttribute('aria-hidden', 'true');
+    if (who) who.textContent = name;
+    lock.hidden = false;
+    if (note) note.hidden = false;
+    try { lsSet('meta_name', name); } catch (e) {}
+    return true;
+  }
+
   /* ---------- 텔레그램 전송 ---------- */
+  var TG_SENT_MSG = '✅ 전송 완료! 봇 채팅방에서 접수 결과·이번 달 누적을 확인해 주세요.';
+  var TG_FAIL_MSG = '전송 실패 · 다시 시도하거나 [복사]를 이용해 주세요';
+
   function byteLen(s) {
     try { return new TextEncoder().encode(s).length; }
     catch (e) { return unescape(encodeURIComponent(s)).length; }
@@ -2729,6 +2782,48 @@
     return byteLen(s) <= 4000 ? s : null;
   }
 
+  function tgHaptic(kind) {
+    try {
+      var hf = TG && TG.HapticFeedback;
+      if (hf && typeof hf.notificationOccurred === 'function') hf.notificationOccurred(kind);
+    } catch (e) {}
+  }
+
+  function tgShowAlertSafe(msg) {
+    try { if (TG && typeof TG.showAlert === 'function') TG.showAlert(msg); } catch (e) {}
+  }
+
+  /* 인라인 토스트/상태 배너 — 화면이 닫히기 전에 잠깐 보일 수 있고, 닫히지 않는 환경에서는 계속 보인다 */
+  function tgToast(msg, isError) {
+    try {
+      var n = $('#tgToast');
+      if (n) {
+        n.textContent = msg;
+        n.className = 'tg-toast' + (isError ? ' is-error' : '');
+        n.hidden = false;
+      }
+      announce(msg);
+    } catch (e) {}
+  }
+
+  /* sendData() 성공 직후 — 진동 + 토스트. 화면을 바로 닫지 않는 환경(데스크톱 등)에서만 잠시 뒤 알림창을 띄운다 */
+  function tgSentOk() {
+    tgHaptic('success');
+    tgToast(TG_SENT_MSG, false);
+    var note = $('#tgSendNote');
+    if (note) { note.hidden = false; note.textContent = TG_SENT_MSG; }
+    try { if (typeof setTimeout === 'function') setTimeout(function () { tgShowAlertSafe(TG_SENT_MSG); }, 900); } catch (e) {}
+  }
+
+  function tgSentFailed(msg) {
+    msg = msg || TG_FAIL_MSG;
+    tgHaptic('error');
+    tgToast(msg, true);
+    var note = $('#tgSendNote');
+    if (note) { note.hidden = false; note.textContent = msg; }
+    tgShowAlertSafe(msg);
+  }
+
   function sendViaTelegram() {
     if (!tgSendAvailable()) return;
     var info = outputReportInfo();
@@ -2744,13 +2839,17 @@
       if (note) { note.hidden = false; note.textContent = '전송할 내용이 너무 많습니다(4KB 초과). 기간을 좁히거나 복사 버튼을 이용해 주세요.'; }
       return;
     }
+    var ok = false;
     try {
       if (note) { note.hidden = false; note.textContent = '텔레그램으로 전송합니다…'; }
       TG.sendData(payload);
+      ok = true;
     } catch (e) {
-      if (note) { note.hidden = false; note.textContent = '텔레그램 전송에 실패했습니다. 복사 버튼을 이용해 주세요.'; }
-      announce('텔레그램 전송에 실패했습니다.');
+      ok = false;
     }
+    /* 알림은 sendData()와 따로 감싼다 — 알림 쪽 오류가 정상 전송을 실패로 덮지 않게 */
+    if (ok) { try { tgSentOk(); } catch (e2) {} }
+    else { try { tgSentFailed(TG_FAIL_MSG); } catch (e3) {} }
   }
 
   /* ---------- wiring ---------- */
@@ -2821,6 +2920,7 @@
 
     $('#fBranch').value = state.draft.branch;
     $('#fStaff').value = state.draft.staff;
+    tgLockStaff();
     $('#fDate').value = state.draft.date;
     $('#fVictim').value = '';
     loadSchedForDate(state.draft.date);
@@ -2929,5 +3029,6 @@
   }
 })();
 </script>
+<div class="tg-toast" id="tgToast" role="status" aria-live="assertive" hidden></div>
 </body>
 </html>
