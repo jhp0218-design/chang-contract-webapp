@@ -182,7 +182,7 @@
   .btn-send { width: 100%; margin-top: 12px; background: #0F7FC4; color: #FFFFFF; font-size: 15px; }
   .tg-note { margin-top: 6px; }
   .staff-lock { display: block; padding: 11px 12px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.4; }
-  .tg-toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9999; margin: 0 auto; max-width: 560px; padding: 13px 14px; border-radius: 14px; background: #0F6B3F; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .28); }
+  .tg-toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9999; margin: 0 auto; max-width: 560px; padding: 13px 14px; border-radius: 14px; background: #0F6B3F; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .28); cursor: pointer; -webkit-tap-highlight-color: transparent; user-select: none; }
   .tg-toast.is-error { background: #B3261E; }
 
   .chip {
@@ -2829,14 +2829,33 @@
     try { if (TG && typeof TG.showAlert === 'function') TG.showAlert(msg); } catch (e) {}
   }
 
-  /* 인라인 토스트/상태 배너 — 화면이 닫히기 전에 잠깐 보일 수 있고, 닫히지 않는 환경에서는 계속 보인다 */
+  /* 인라인 토스트 — 4초 뒤 자동으로 닫히고, 토스트를 누르면 즉시 닫힌다.
+     새 토스트가 뜨면 이전 타이머는 지우고 4초를 다시 센다. */
+  var TG_TOAST_MS = 4000;
+  var tgToastTimer = null;
+  var tgToastTapBound = false;
+
+  function tgToastHide() {
+    if (tgToastTimer) { try { clearTimeout(tgToastTimer); } catch (e) {} tgToastTimer = null; }
+    try {
+      var n = $('#tgToast');
+      if (n) { n.hidden = true; n.className = 'tg-toast'; }
+    } catch (e) {}
+  }
+
   function tgToast(msg, isError) {
     try {
       var n = $('#tgToast');
       if (n) {
+        if (tgToastTimer) { try { clearTimeout(tgToastTimer); } catch (e) {} tgToastTimer = null; }
         n.textContent = msg;
         n.className = 'tg-toast' + (isError ? ' is-error' : '');
         n.hidden = false;
+        if (!tgToastTapBound) {
+          tgToastTapBound = true;
+          try { if (typeof n.addEventListener === 'function') n.addEventListener('click', tgToastHide); } catch (eB) {}
+        }
+        try { tgToastTimer = setTimeout(tgToastHide, TG_TOAST_MS); } catch (eT) {}
       }
       announce(msg);
     } catch (e) {}
