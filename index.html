@@ -986,6 +986,7 @@
     period: 'today',
     tab: 'field',
     sub: 'contract',
+    schedDirty: false,
     editId: null,
     deleteId: null,
     draft: { branch: '서울', staff: '', date: todayStr(), victim: '', schedule: { am: '', pm: '', note: '' }, leads: [], unders: [], cases: [newCase()] }
@@ -1688,7 +1689,8 @@
     if (batch.length) savedParts.push('계약 ' + batch.length + '건');
     if (leadBatch.length) savedParts.push('영업 ' + leadBatch.length + '건');
     if (underBatch.length) savedParts.push('수치미달 ' + underBatch.length + '건');
-    if (hasSched) savedParts.push('Ⅰ. 영업일정');
+    if (hasSched && (state.schedDirty || !hadSched)) savedParts.push('Ⅰ. 영업일정');
+    state.schedDirty = false;
 
     if (fromClose) {
       var outCard = $('#outputCard');
@@ -2418,6 +2420,7 @@
   function loadSchedForDate(date) {
     var sc = readSched(date);
     state.draft.schedule = sc ? { am: sc.am, pm: sc.pm, note: sc.note } : { am: '', pm: '', note: '' };
+    state.schedDirty = false;
     syncSchedInputs();
   }
 
@@ -2491,6 +2494,7 @@
       if (!n) return;
       n.addEventListener('input', function () {
         hideFormErr();
+        state.schedDirty = true;
         if (id === 'fSchNote') autoGrow(n);
       });
     });
