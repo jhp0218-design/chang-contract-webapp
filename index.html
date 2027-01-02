@@ -1727,6 +1727,14 @@
   }
 
   /* ---------- 1탭 프리필: [+ 다른 상병] · [→ 계약] · [→ 수치미달] ---------- */
+  /* 새 프리필을 시작하면 직전 저장 안내·빠른 버튼은 지운다 */
+  function clearSaveStatus() {
+    var st = $('#saveStatus');
+    if (st) { st.hidden = true; st.textContent = ''; }
+    var sa = $('#saveActions');
+    if (sa) { sa.hidden = true; sa.textContent = ''; }
+  }
+
   function focusKindSelect(hostSel) {
     var host = $(hostSel);
     if (!host) return;
@@ -1740,6 +1748,7 @@
 
   function prefillContract(p) {
     p = p || {};
+    clearSaveStatus();
     switchTab('field');
     switchSub('contract');
     var d = state.draft;
@@ -1773,6 +1782,7 @@
 
   function prefillLead(p) {
     p = p || {};
+    clearSaveStatus();
     switchTab('field');
     switchSub('lead');
     var d = state.draft;
@@ -1793,6 +1803,7 @@
 
   function prefillUnder(p) {
     p = p || {};
+    clearSaveStatus();
     switchTab('field');
     switchSub('under');
     var d = state.draft;
