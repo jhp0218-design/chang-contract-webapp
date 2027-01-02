@@ -1022,7 +1022,7 @@
   }
 
   function tgSendAvailable() {
-    return !!(TG && typeof TG.sendData === 'function');
+    return !!(TG && (TG.initData || typeof TG.sendData === 'function'));
   }
 
   var LS;
@@ -2705,6 +2705,15 @@
   }
 
   /* ---------- 텔레그램 전송 ---------- */
+  /* Telegram.WebApp.sendData() 는 ReplyKeyboardMarkup 으로 연 화면에서만 web_app_data 로 전달되고,
+     채팅 메뉴 버튼(MenuButtonWebApp)·인라인 버튼으로 연 화면에서는 조용히 버려진다.
+     → initData 가 있으면 봇 서버(/exec)로 직접 POST 하고, 서버가 돌려준 JSON 으로 실제 저장 성공을 확인한다.
+     → initData 가 비어 있고 sendData 만 있을 때만 예전 방식(sendData · 4KB 한도)으로 fallback. */
+  var TG_EXEC_URL = 'https://script.google.com/macros/s/AKfycbxCMmBsJBEtT5-W2orTeQrvNmJKzJnG-q9eMrDAOKrBSQfUGEPm2moIg3DG91B2fxSi/exec';
+  var TG_DIRECT_MAX_BYTES = 100000;   /* 직접 POST 안전 상한 100KB — sendData 4KB 한도 없음 */
+  var TG_SENDDATA_MAX_BYTES = 4000;   /* sendData fallback 한도 */
+  var TG_SENDING_LABEL = '전송 중… (서버 저장 확인 중)';
+  var TG_IDLE_LABEL = '텔레그램으로 전송';
   var TG_SENT_MSG = '✅ 전송 완료! 봇 채팅방에서 접수 결과·이번 달 누적을 확인해 주세요.';
   var TG_FAIL_MSG = '전송 실패 · 다시 시도하거나 [복사]를 이용해 주세요';
 
@@ -2721,7 +2730,18 @@
     return hasAny ? '' : '텔레그램으로 보낼 Ⅰ~Ⅳ 내용이 없습니다. 먼저 저장해 주세요.';
   }
 
-  function telegramPayload(info) {
+  /* 텔레그램이 발급한 initData (서명 검증용) — 비어 있으면 직접 POST 불가 → sendData fallback */
+  function tgInitData() {
+    try { return (TG && TG.initData) ? String(TG.initData) : ''; } catch (e) { return ''; }
+  }
+
+  /* 서버 확인형 직접 POST 사용 가능 여부 */
+  function tgDirectAvailable() {
+    return !!(tgInitData() && typeof fetch === 'function');
+  }
+
+  function telegramPayload(info, maxBytes) {
+    var cap = (typeof maxBytes === 'number' && maxBytes > 0) ? maxBytes : TG_SENDDATA_MAX_BYTES;
     var entries = info.contracts.map(function (e) {
       return {
         id: e.id, date: e.date, branch: e.branch, staff: e.staff, victim: e.victim,
@@ -2734,7 +2754,7 @@
     });
     var payload = {
       v: 2, type: 'contract_entry', sentAt: new Date().toISOString(), date: info.date || '',
-      initData: TG ? TG.initData : '',
+      initData: tgInitData(),
       entries: entries,
       contracts: entries,
       schedule: info.schedule ? { am: info.schedule.am || '', pm: info.schedule.pm || '', note: info.schedule.note || '' } : null,
@@ -2744,38 +2764,38 @@
       tsv: buildTsv(info.contracts)
     };
     var s = JSON.stringify(payload);
-    /* 4KB 한도: 봇이 쓰는 entries(계약)를 끝까지 지키고, 계산된 글(TSV·보고문)을 먼저 떼어 낸 뒤
+    /* 한도(cap) 초과 시: 봇이 쓰는 entries(계약)를 끝까지 지키고, 계산된 글(TSV·보고문)을 먼저 떼어 낸 뒤
        일정·영업·미달 같은 입력 데이터를 뗀다.
        Ⅲ. 계약이 0건인 날에는 Ⅳ. 수치미달 → Ⅱ. 영업 사건 → Ⅰ. 영업일정 순으로 지킨다. */
-    if (byteLen(s) > 4000) { delete payload.tsv; payload.truncated = true; s = JSON.stringify(payload); }
-    if (byteLen(s) > 4000) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
+    if (byteLen(s) > cap) { delete payload.tsv; payload.truncated = true; s = JSON.stringify(payload); }
+    if (byteLen(s) > cap) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
     if (payload.entries.length) {
-      if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
-      if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
-      if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
-      while (byteLen(s) > 4000 && payload.entries.length > 1) {
+      if (byteLen(s) > cap) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > cap) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > cap) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > cap && payload.entries.length > 1) {
         payload.entries.pop();
         payload.truncated = true;
         s = JSON.stringify(payload);
       }
-      if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > cap) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
     } else {
-      if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
-      while (byteLen(s) > 4000 && payload.salesLeads.length > 1) {
+      if (byteLen(s) > cap) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > cap && payload.salesLeads.length > 1) {
         payload.salesLeads.pop();
         payload.truncated = true;
         s = JSON.stringify(payload);
       }
-      if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
-      while (byteLen(s) > 4000 && payload.underThreshold.length > 1) {
+      if (byteLen(s) > cap) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > cap && payload.underThreshold.length > 1) {
         payload.underThreshold.pop();
         payload.truncated = true;
         s = JSON.stringify(payload);
       }
-      if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
-      if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > cap) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > cap) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
     }
-    return byteLen(s) <= 4000 ? s : null;
+    return byteLen(s) <= cap ? s : null;
   }
 
   function tgHaptic(kind) {
@@ -2802,6 +2822,18 @@
     } catch (e) {}
   }
 
+  /* 직접 전송 중 — 버튼을 잠그고 진행 문구를 보여 준다 */
+  function tgSetSending(on) {
+    var btn = $('#tgSendBtn');
+    if (btn) btn.disabled = !!on;
+    try {
+      var lbl = (btn && typeof btn.querySelector === 'function') ? btn.querySelector('[data-label]') : null;
+      if (lbl) lbl.textContent = on ? TG_SENDING_LABEL : TG_IDLE_LABEL;
+    } catch (e) {}
+    var note = $('#tgSendNote');
+    if (on && note) { note.hidden = false; note.textContent = TG_SENDING_LABEL; }
+  }
+
   /* sendData() 성공 직후 — 진동 + 토스트. 화면을 바로 닫지 않는 환경(데스크톱 등)에서만 잠시 뒤 알림창을 띄운다 */
   function tgSentOk() {
     tgHaptic('success');
@@ -2820,6 +2852,27 @@
     tgShowAlertSafe(msg);
   }
 
+  /* 직접 POST 성공 — 서버가 돌려준 실제 저장 결과(JSON)를 보여 준다 */
+  function tgDirectSentOk(res) {
+    var s = (res && res.summary) || {};
+    var c = Number(s.contracts || 0) + Number(s.resubmits || 0);
+    var u = Number(s.underThreshold || 0);
+    var head = '✅ 저장 완료! (계약 ' + c + ' · 수치미달 ' + u + ')';
+    var msg = (res && res.message) ? String(res.message) : head;
+    tgHaptic('success');
+    tgToast(head, false);
+    var note = $('#tgSendNote');
+    if (note) { note.hidden = false; note.textContent = msg; }
+    try { if (typeof setTimeout === 'function') setTimeout(function () { tgShowAlertSafe(msg); }, 900); } catch (e) {}
+  }
+
+  /* 직접 POST 실패 — 서버가 준 실제 오류 문구를 보여 주고 버튼을 되살린다 (초안은 그대로 남는다) */
+  function tgDirectSentFailed(res, errText) {
+    try { tgSetSending(false); } catch (e0) {}
+    var detail = (res && res.message) ? String(res.message) : (errText || '서버 응답을 받지 못했습니다.');
+    tgSentFailed('전송 실패: ' + detail);
+  }
+
   function sendViaTelegram() {
     if (!tgSendAvailable()) return;
     var info = outputReportInfo();
@@ -2830,7 +2883,42 @@
       if (note) { note.hidden = false; note.textContent = blocked; }
       return;
     }
-    var payload = telegramPayload(info);
+    var initData = tgInitData();
+    if (initData) {
+      /* ① 직접 전송 — 봇 서버 /exec 로 POST (Content-Type: text/plain → CORS preflight 없음) */
+      var directPayload = telegramPayload(info, TG_DIRECT_MAX_BYTES);
+      if (!directPayload) {
+        if (note) { note.hidden = false; note.textContent = '전송할 내용이 너무 많습니다(100KB 초과). 기간을 좁히거나 복사 버튼을 이용해 주세요.'; }
+        return;
+      }
+      tgSetSending(true);
+      try {
+        fetch(TG_EXEC_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: directPayload
+        }).then(function (r) {
+          return r.text().then(function (t) { return { status: r.status, text: t }; });
+        }).then(function (res) {
+          var data = null;
+          try { data = JSON.parse(res.text); } catch (eParse) { data = null; }
+          if (!data || data.ok !== true) {
+            try { tgDirectSentFailed(data, 'HTTP ' + res.status); } catch (eF) {}
+            return;
+          }
+          try { tgSetSending(false); } catch (eS0) {}
+          try { tgDirectSentOk(data); } catch (eS1) {}
+        }, function () {
+          try { tgDirectSentFailed(null, '서버에 연결하지 못했습니다. 다시 시도해 주세요.'); } catch (eF2) {}
+        });
+      } catch (eFetch) {
+        try { tgDirectSentFailed(null, '서버에 연결하지 못했습니다. 다시 시도해 주세요.'); } catch (eF3) {}
+      }
+      return;
+    }
+    /* ② fallback — initData 없이 sendData 만 있는 예전 방식 (4KB 한도 · web_app_data) */
+    if (!TG || typeof TG.sendData !== 'function') return;
+    var payload = telegramPayload(info, TG_SENDDATA_MAX_BYTES);
     if (!payload) {
       if (note) { note.hidden = false; note.textContent = '전송할 내용이 너무 많습니다(4KB 초과). 기간을 좁히거나 복사 버튼을 이용해 주세요.'; }
       return;
