@@ -182,8 +182,6 @@
   .btn-send { width: 100%; margin-top: 12px; background: #0F7FC4; color: #FFFFFF; font-size: 15px; }
   .tg-note { margin-top: 6px; }
   .staff-lock { display: block; padding: 11px 12px; border-radius: 12px; background: var(--fill); color: var(--text); font-size: 15px; font-weight: 700; line-height: 1.4; }
-  .staff-lock-tag { font-weight: 500; font-size: 12.5px; color: var(--quiet); }
-  .staff-lock-note { display: block; margin: 0; font-size: 11.5px; line-height: 1.35; color: var(--quiet); }
   .tg-toast { position: fixed; left: 12px; right: 12px; bottom: calc(16px + env(safe-area-inset-bottom, 0px)); z-index: 9999; margin: 0 auto; max-width: 560px; padding: 13px 14px; border-radius: 14px; background: #0F6B3F; color: #FFFFFF; font-size: 14px; font-weight: 700; line-height: 1.45; text-align: center; box-shadow: 0 8px 24px rgb(0 0 0 / .28); }
   .tg-toast.is-error { background: #B3261E; }
 
@@ -383,8 +381,7 @@
           <label class="field">
             <span class="lab">담당자</span>
             <input id="fStaff" type="text" placeholder="예: 홍길동" autocomplete="name">
-            <span class="staff-lock" id="staffLock" hidden>🔒 <span id="staffLockName"></span> <span class="staff-lock-tag">(텔레그램 자동 인식)</span></span>
-            <span class="staff-lock-note" id="staffLockNote" hidden>정식 등록 후 봇 명단 기준 최종 고정 · 오입력/타인 명의 차단</span>
+            <span class="staff-lock" id="staffLock" hidden>🔒 <span id="staffLockName"></span></span>
             <span class="err" id="errStaff" hidden></span>
           </label>
           <label class="field">
@@ -2692,7 +2689,7 @@
   function tgLockStaff() {
     var name = tgUserName(tgUser());
     if (!name) return false;
-    var input = $('#fStaff'), lock = $('#staffLock'), note = $('#staffLockNote'), who = $('#staffLockName');
+    var input = $('#fStaff'), lock = $('#staffLock'), who = $('#staffLockName');
     if (!input || !lock) return false;
     /* 서버(Code_contract_bot.gs)도 EMPLOYEES(Telegram_ID) 명단으로 담당자·소속지사를 다시 고정한다 (data-lock) */
     input.value = name;
@@ -2703,7 +2700,6 @@
     input.setAttribute('aria-hidden', 'true');
     if (who) who.textContent = name;
     lock.hidden = false;
-    if (note) note.hidden = false;
     try { lsSet('meta_name', name); } catch (e) {}
     return true;
   }
