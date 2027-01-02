@@ -199,11 +199,15 @@
   .terms { display: grid; gap: 8px; min-width: 0; }
   .terms-row { display: flex; flex-wrap: wrap; gap: 6px; }
   .terms-row .chip { min-width: 60px; justify-content: center; padding: 0 12px; font-size: 14.5px; font-weight: 700; }
+  .terms-row.kinds .chip { min-width: 0; padding: 0 12px; font-size: 13.5px; font-weight: 600; }
+  .terms-hint { margin: 0; font-size: 12px; color: var(--quiet); }
   .terms-vat { justify-self: start; max-width: 100%; }
   .terms-vat .seg-btn { justify-content: center; white-space: nowrap; }
   .terms-direct { display: grid; gap: 5px; min-width: 0; }
   .terms-out { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
   .terms-out.is-empty { color: var(--quiet); font-weight: 500; }
+  .save-actions { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .save-actions .chip { min-height: 44px; padding: 0 14px; font-size: 13.5px; }
 
   /* 다우오피스 일일보고 Ⅰ~Ⅳ 구역 */
   .head-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -437,10 +441,11 @@
       <p class="err form-err" id="formErrField" hidden></p>
       <button type="button" class="btn btn-primary" id="saveBtn">저장</button>
       <p class="save-status" id="saveStatus" hidden role="status"></p>
+      <div class="save-actions" id="saveActions" hidden></div>
 
       <details class="guide">
         <summary>
-          <span>수임경로가이드 · 공식 분류 보기</span>
+          <span>수임경로 · 계약조건 공식 가이드 보기</span>
           <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-down"></use></svg>
         </summary>
         <div class="guide-body">
@@ -478,6 +483,17 @@
             <li>계약 파기·취소 (재해자명(파기)로 표기)</li>
           </ul>
           <p class="ex">표기: 김OO(파기)</p>
+
+          <h4>계약조건 <span>공식 영업보고 작성가이드 · 부가세는 포함계약시만 표기</span></h4>
+          <ul>
+            <li>경제(요양, 휴업, 장해) : %</li>
+            <li>요양 : %</li>
+            <li>휴업 : % or 개월분</li>
+            <li>장해 : % or 개월분</li>
+            <li>유족 : % or 개월분</li>
+            <li>장례비 : %</li>
+          </ul>
+          <p class="ex">예: 경제 20% (부가세 포함) · 장해 25% · 휴업 6개월 · 진폐보상연금 10개월분</p>
         </div>
       </details>
     </section>
@@ -564,7 +580,7 @@
         <button type="button" class="btn btn-send" id="tgSendBtn" hidden>
           <span data-label>텔레그램으로 전송</span>
         </button>
-        <p class="note tg-note" id="tgSendNote" hidden>위 계약을 이 봇으로 보내 자동 기록합니다. (자동 기록 연결 전에는 복사 버튼을 사용해 주세요)</p>
+        <p class="note tg-note" id="tgSendNote" hidden>오늘의 Ⅰ~Ⅳ 일일보고를 이 봇으로 보내 자동 기록합니다. (Ⅲ. 계약 사건이 없어도 Ⅰ·Ⅱ·Ⅳ만으로 전송됩니다)</p>
           <div class="out-block">
             <div class="out-head">
               <h3>다우오피스 일일보고 텍스트</h3>
@@ -680,43 +696,142 @@
     return Math.round(n * 10) / 10;
   }
 
-  /* 계약조건: 요율 칩(10~30%) · 부가세(별도/포함) · 직접입력(요율 또는 메모) 조합 */
+  /* 계약조건: 계약종류 칩 · 요율 칩(10~30%) · 직접입력(요율 또는 메모) · 부가세(별도/포함) 조합 */
   var RATE_CHIPS = ['10', '20', '25', '30'];
   var VAT_OPTS = ['별도', '포함'];
+  /* 계약종류: 공식 영업보고 작성가이드(경제·요양·휴업·장해·유족·장례비) + 실제 다빈도 표기(진폐보상연금) */
+  var CONTRACT_KINDS = ['경제', '장해', '요양', '휴업', '유족', '장례비', '진폐보상연금'];
 
   function normSpace(s) {
     return String(s == null ? '' : s).replace(/\s+/g, ' ').trim();
   }
 
-  /* 표시 문자열: 25% (부가세 별도) · 연금 소급분 / 직접입력만 있으면 그 글자 그대로 */
-  function formatTerms(rate, vat, direct) {
+  /* 계약종류 배열 정리 (문자열로 들어와도 읽는다) */
+  function normKinds(v) {
+    var arr = [];
+    if (Object.prototype.toString.call(v) === '[object Array]') arr = v;
+    else if (typeof v === 'string' && v) arr = v.split(/[,·/]/);
+    var out = [];
+    for (var i = 0; i < arr.length; i++) {
+      var s = normSpace(arr[i]);
+      if (CONTRACT_KINDS.indexOf(s) >= 0 && out.indexOf(s) < 0) out.push(s);
+    }
+    return out;
+  }
+
+  /* 표시 문자열
+     예: 경제 20% (부가세 포함) · 장해 25% (부가세 별도) · 장해 25% · 연금 소급분 (부가세 별도)
+         요양, 휴업, 장해 25% · 진폐보상연금 10개월분 — 부가세는 맨 끝에 붙인다 */
+  function formatTerms(kinds, rate, vat, direct) {
+    var ks = normKinds(kinds);
+    var k = ks.join(', ');
     var r = RATE_CHIPS.indexOf(String(rate)) >= 0 ? String(rate) + '%' : '';
     var v = VAT_OPTS.indexOf(vat) >= 0 ? vat : '';
     var vp = v ? '(부가세 ' + v + ')' : '';
     var d = normSpace(direct);
-    if (r) {
-      var head = vp ? r + ' ' + vp : r;
-      return d ? head + ' · ' + d : head;
-    }
-    if (d) return vp ? d + ' ' + vp : d;
-    return vp;
+    var s = '';
+    if (k && r) s = k + ' ' + r + (d ? ' · ' + d : '');
+    else if (r) s = r + (d ? ' · ' + d : '');
+    else if (k && d) s = k + ' ' + d;
+    else if (k) s = k;
+    else if (d) s = d;
+    if (!s) return vp;
+    return vp ? s + ' ' + vp : s;
   }
 
-  /* 예전 자유입력 계약조건 문자열(예: "장해급여 25%(부가세 별도)")을 읽어 칩 상태로 되돌린다 */
+  /* 저장 문자열(신·구 형식 모두)을 칩 상태로 되돌린다
+     예) "장해 25% · 연금 소급분 (부가세 별도)" · "25% (부가세 별도) · 연금 소급분" · "장해 30%" */
   function parseTerms(contract) {
     var s = normSpace(contract);
-    if (!s) return { rate: '', vat: '', direct: '' };
+    if (!s) return { kinds: [], rate: '', vat: '', direct: '' };
     var vm = s.match(/부가세\s*(별도|포함)/);
     var vat = vm ? vm[1] : '';
     var rest = normSpace(s.replace(/\(?\s*부가세\s*(?:별도|포함)\s*\)?/g, ' '));
     rest = rest.replace(/^[·\s]+/, '').replace(/[·\s]+$/, '').trim();
-    if (!rest) return { rate: '', vat: vat, direct: '' };
+    if (!rest) return { kinds: [], rate: '', vat: vat, direct: '' };
     var parts = rest.split(/\s*·\s*/);
-    var hm = normSpace(parts[0]).match(/^(\d{1,3}(?:\.\d+)?)\s*%$/);
+    var head = normSpace(parts[0]);
+    var tail = normSpace(parts.slice(1).join(' · '));
+    var hm = head.match(/^(\d{1,3})\s*%$/);
     if (hm && RATE_CHIPS.indexOf(hm[1]) >= 0) {
-      return { rate: hm[1], vat: vat, direct: parts.slice(1).join(' · ').trim() };
+      return { kinds: [], rate: hm[1], vat: vat, direct: tail };
     }
-    return { rate: '', vat: vat, direct: rest };
+    var m = head.match(/^(.+?)\s+(\d{1,3})\s*%$/);
+    if (m && RATE_CHIPS.indexOf(m[2]) >= 0) {
+      var ks = normKinds(m[1]);
+      if (ks.length && normSpace(m[1]).replace(/\s*,\s*/g, ', ') === ks.join(', ')) {
+        return { kinds: ks, rate: m[2], vat: vat, direct: tail };
+      }
+    }
+    /* 종류만 있고 비율 없이 메모가 붙은 경우: "진폐보상연금 10개월분" */
+    var km = rest.match(/^([가-힣]+)\s+(.+)$/);
+    if (km && CONTRACT_KINDS.indexOf(km[1]) >= 0) {
+      return { kinds: [km[1]], rate: '', vat: vat, direct: normSpace(km[2]) };
+    }
+    if (CONTRACT_KINDS.indexOf(rest) >= 0) return { kinds: [rest], rate: '', vat: vat, direct: '' };
+    return { kinds: [], rate: '', vat: vat, direct: rest };
+  }
+
+  /* 연락처 자동 하이픈: 01012345678→010-1234-5678 · 0212345678→02-1234-5678 · 0541234567→054-123-4567 */
+  function formatPhone(v) {
+    var raw = String(v == null ? '' : v).trim();
+    if (!raw) return '';
+    var compact = raw.replace(/[\s\-().]/g, '');
+    if (!/^\+?\d+$/.test(compact)) return raw;
+    var d = compact.replace(/^\+?82/, '0');
+    if (!d) return '';
+    var sizes;
+    if (/^02/.test(d)) sizes = (d.length <= 9) ? [2, 3, 4] : [2, 4, 4];
+    else if (/^01[016789]/.test(d)) sizes = [3, 4, 4];
+    else if (/^1[5-9]\d\d/.test(d)) sizes = [4, 4];
+    else if (/^0\d{2}/.test(d)) sizes = (d.length <= 10) ? [3, 3, 4] : [3, 4, 4];
+    else return raw;
+    var out = [], i = 0;
+    for (var s = 0; s < sizes.length && i < d.length; s++) {
+      var n = sizes[s];
+      if (s === sizes.length - 1) n = d.length - i;
+      out.push(d.slice(i, i + n));
+      i += n;
+    }
+    return out.join('-');
+  }
+
+  /* Ⅱ. 영업 사건의 자유입력 수임경로 → Ⅲ. 계약 사건의 수임경로(분류) + 세부 경로 */
+  function routeFromLeadText(route) {
+    var s = normSpace(route);
+    var m = s.match(/^(영업|사무실|공동인계영업|공동인계사무실|공동인수)\s*[\(（]\s*(.*?)\s*[\)）]\s*$/);
+    if (m) {
+      var map = { '영업': 'sales', '사무실': 'office', '공동인계영업': 'jointSales', '공동인계사무실': 'jointOffice', '공동인수': 'jointTake' };
+      return { route: map[m[1]], detail: m[2] };
+    }
+    if (/^사무실/.test(s)) return { route: 'office', detail: normSpace(s.replace(/^사무실\s*/, '')) };
+    return { route: 'sales', detail: s };
+  }
+
+  /* [+ 다른 상병] 프리필: 같은 재해자의 새 상병을 빠르게 추가한다 (사건구분은 비워 둔다) */
+  function anotherFromEntry(e) {
+    return { victim: String(e.victim || ''), route: e.route || 'sales', detail: String(e.detail || ''), job: String(e.job || '') };
+  }
+  function anotherFromLead(l) {
+    return { victim: String(l.victim || ''), route: String(l.route || ''), contact: formatPhone(l.contact || ''), job: String(l.job || '') };
+  }
+  function anotherFromUnder(u) {
+    return { victim: String(u.victim || ''), route: String(u.route || ''), job: String(u.job || '') };
+  }
+
+  /* [→ 계약] · [→ 수치미달]: Ⅱ. 영업 사건 → Ⅲ / Ⅳ 같은 내용 그대로 옮기기 */
+  function convertLeadToContract(l) {
+    var rc = routeFromLeadText(l.route);
+    return {
+      victim: String(l.victim || ''), kind: l.kind || '난청', route: rc.route, detail: rc.detail,
+      job: String(l.job || ''), diag: String(l.diag || ''), note: String(l.note || ''), req: String(l.req || '')
+    };
+  }
+  function convertLeadToUnder(l) {
+    return {
+      victim: String(l.victim || ''), kind: l.kind || '난청', route: String(l.route || ''),
+      job: String(l.job || ''), diag: String(l.diag || ''), note: String(l.note || ''), req: String(l.req || '')
+    };
   }
 
   function effectiveRoute(e) {
@@ -796,12 +911,12 @@
     return '[' + cleanLine(e.branch) + '·' + cleanLine(e.staff) + '] ' + segs.join(' / ');
   }
 
-  /* Ⅱ. 영업 사건 한 줄: 번호. 재해자명 / 사건구분 [/ 연락처] [/ 수임경로] [/ 지역·병원] [/ 상세…] */
+  /* Ⅱ. 영업 사건 한 줄: 번호. 재해자명 / 사건구분 [/ 연락처] [/ 수임경로] [/ 상세…] (지역·병원 없음) */
   function leadLine(l, i) {
     var segs = [cleanLine(l.victim) || '(이름 없음)', cleanLine(l.kind)];
-    if (cleanLine(l.contact)) segs.push('연락처: ' + cleanLine(l.contact));
+    var cph = cleanLine(formatPhone(l.contact));
+    if (cph) segs.push('연락처: ' + cph);
     if (cleanLine(l.route)) segs.push('수임경로: ' + cleanLine(l.route));
-    if (cleanLine(l.place)) segs.push(cleanLine(l.place));
     if (cleanLine(l.job)) segs.push('직업력: ' + cleanLine(l.job));
     if (cleanLine(l.diag)) segs.push('진단내용: ' + cleanLine(l.diag));
     if (cleanLine(l.note)) segs.push('특이사항: ' + cleanLine(l.note));
@@ -944,10 +1059,10 @@
   }
 
   function newCase() {
-    return { kind: '난청', route: 'sales', detail: '', rate: '', vat: '', direct: '', contract: '', job: '', diag: '', note: '', req: '' };
+    return { kind: '난청', route: 'sales', detail: '', ckinds: [], rate: '', vat: '', direct: '', contract: '', job: '', diag: '', note: '', req: '' };
   }
   function newLead() {
-    return { victim: '', kind: '난청', route: '', contact: '', place: '', job: '', diag: '', note: '', req: '' };
+    return { victim: '', kind: '난청', route: '', contact: '', job: '', diag: '', note: '', req: '' };
   }
   function newUnder() {
     return { victim: '', kind: '난청', route: '', firstDate: '', job: '', diag: '', note: '', req: '' };
@@ -995,14 +1110,15 @@
   var caseRefs = [];
 
   function normalizeEntry(o) {
-    var rateVal, vatVal, directVal;
-    if (o.rate !== undefined || o.vat !== undefined || o.direct !== undefined) {
+    var kindsVal, rateVal, vatVal, directVal;
+    if (o.ckinds !== undefined || o.rate !== undefined || o.vat !== undefined || o.direct !== undefined) {
+      kindsVal = normKinds(o.ckinds);
       rateVal = RATE_CHIPS.indexOf(String(o.rate)) >= 0 ? String(o.rate) : '';
       vatVal = VAT_OPTS.indexOf(o.vat) >= 0 ? o.vat : '';
       directVal = String(o.direct || '');
     } else {
       var pt = parseTerms(o.contract);
-      rateVal = pt.rate; vatVal = pt.vat; directVal = pt.direct;
+      kindsVal = pt.kinds; rateVal = pt.rate; vatVal = pt.vat; directVal = pt.direct;
     }
     return {
       id: String(o.id),
@@ -1013,8 +1129,8 @@
       kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
       route: ROUTE_KEYS.indexOf(o.route) >= 0 ? o.route : 'sales',
       detail: String(o.detail || ''),
-      rate: rateVal, vat: vatVal, direct: directVal,
-      contract: formatTerms(rateVal, vatVal, directVal),
+      ckinds: kindsVal, rate: rateVal, vat: vatVal, direct: directVal,
+      contract: formatTerms(kindsVal, rateVal, vatVal, directVal),
       job: String(o.job || ''),
       diag: String(o.diag || ''),
       note: String(o.note || ''),
@@ -1026,6 +1142,7 @@
     };
   }
 
+  /* Ⅱ. 영업 사건 — 연락처는 자동 하이픈. 예전에 저장된 '지역·병원'(place) 값은 지우지 않고 조용히 보관만 한다 */
   function normalizeLead(o) {
     return {
       id: String(o.id),
@@ -1035,7 +1152,7 @@
       victim: String(o.victim || ''),
       kind: KIND_LIST.indexOf(o.kind) >= 0 ? o.kind : (o.kind || '난청'),
       route: String(o.route || ''),
-      contact: String(o.contact || ''),
+      contact: formatPhone(o.contact),
       place: String(o.place || ''),
       job: String(o.job || ''),
       diag: String(o.diag || ''),
@@ -1131,7 +1248,7 @@
   }
 
   function saveEntry(e) {
-    e.contract = formatTerms(e.rate, e.vat, e.direct);
+    e.contract = formatTerms(e.ckinds, e.rate, e.vat, e.direct);
     lsSet('entry_' + e.id, JSON.stringify(e));
   }
   function saveLead(l) { lsSet('lead_' + l.id, JSON.stringify(l)); }
@@ -1215,21 +1332,68 @@
     inp.value = opts.value || '';
     if (opts.placeholder) inp.placeholder = opts.placeholder;
     if (inp.type !== 'date') inp.autocomplete = 'off';
-    inp.addEventListener('input', function () { opts.onInput(inp.value); });
+    inp.addEventListener('input', function () {
+      if (opts.format === 'phone') applyPhoneMask(inp);
+      opts.onInput(inp.value);
+    });
     f.appendChild(inp);
     f._input = inp;
     return f;
   }
 
-  /* 계약조건 선택: 요율 칩(10/20/25/30%) + 부가세(별도/포함) + 직접입력(요율·메모) */
+  /* 연락처 칸 입력 중 커서 위치를 지키며 하이픈을 찍는다 */
+  function applyPhoneMask(inp) {
+    var raw = inp.value;
+    var f = formatPhone(raw);
+    if (f === raw) return;
+    var pos = (typeof inp.selectionStart === 'number') ? inp.selectionStart : raw.length;
+    var before = raw.slice(0, pos).replace(/\D/g, '').length;
+    inp.value = f;
+    if (typeof inp.setSelectionRange === 'function') {
+      var np = 0, cnt = 0, i;
+      for (i = 0; i < f.length; i++) {
+        if (/\d/.test(f.charAt(i))) cnt++;
+        np = i + 1;
+        if (cnt >= before) break;
+      }
+      if (before === 0) np = 0;
+      try { inp.setSelectionRange(np, np); } catch (e) {}
+    }
+  }
+
+  /* 계약조건 선택: ① 계약종류 칩(경제·장해·요양·휴업·유족·장례비·진폐보상연금)
+     ② 요율 칩(10/20/25/30%) ③ 직접입력(요율·메모) ④ 부가세(별도/포함) → 맨 끝에 붙는다 */
   function buildTermsBlock(model, onChange) {
     var box = el('div', 'terms');
+    if (Object.prototype.toString.call(model.ckinds) !== '[object Array]') model.ckinds = normKinds(model.ckinds);
 
     var lab = el('span', 'lab');
     lab.appendChild(document.createTextNode('계약조건'));
     lab.appendChild(el('em', 'opt', '선택'));
     box.appendChild(lab);
 
+    /* ① 계약종류 (여러 개 선택 가능) */
+    var kindRow = el('div', 'terms-row kinds');
+    kindRow.setAttribute('role', 'group');
+    kindRow.setAttribute('aria-label', '계약종류');
+    var kindEls = {};
+    CONTRACT_KINDS.forEach(function (k) {
+      var b = el('button', 'chip', k);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        var i = model.ckinds.indexOf(k);
+        if (i >= 0) model.ckinds.splice(i, 1); else model.ckinds.push(k);
+        paint();
+        onChange();
+      });
+      kindEls[k] = b;
+      kindRow.appendChild(b);
+    });
+    box.appendChild(kindRow);
+    box.appendChild(el('p', 'terms-hint', '계약종류 · 여러 개 선택 가능'));
+
+    /* ② 요율 */
     var row = el('div', 'terms-row');
     row.setAttribute('role', 'group');
     row.setAttribute('aria-label', '계약조건 요율');
@@ -1248,24 +1412,7 @@
     });
     box.appendChild(row);
 
-    var seg = el('div', 'seg terms-vat');
-    seg.setAttribute('role', 'group');
-    seg.setAttribute('aria-label', '부가세');
-    var vatEls = {};
-    VAT_OPTS.forEach(function (v) {
-      var b = el('button', 'seg-btn', '부가세 ' + v);
-      b.type = 'button';
-      b.setAttribute('aria-pressed', 'false');
-      b.addEventListener('click', function () {
-        model.vat = (model.vat === v) ? '' : v;
-        paint();
-        onChange();
-      });
-      vatEls[v] = b;
-      seg.appendChild(b);
-    });
-    box.appendChild(seg);
-
+    /* ③ 직접입력 — 부가세보다 위 */
     var dw = el('label', 'terms-direct');
     var dlab = el('span', 'lab');
     dlab.appendChild(document.createTextNode('직접입력'));
@@ -1285,18 +1432,40 @@
     dw.appendChild(din);
     box.appendChild(dw);
 
+    /* ④ 부가세 — 계약조건 전체에 붙는 맨 끝 표기 */
+    var seg = el('div', 'seg terms-vat');
+    seg.setAttribute('role', 'group');
+    seg.setAttribute('aria-label', '부가세');
+    var vatEls = {};
+    VAT_OPTS.forEach(function (v) {
+      var b = el('button', 'seg-btn', '부가세 ' + v);
+      b.type = 'button';
+      b.setAttribute('aria-pressed', 'false');
+      b.addEventListener('click', function () {
+        model.vat = (model.vat === v) ? '' : v;
+        paint();
+        onChange();
+      });
+      vatEls[v] = b;
+      seg.appendChild(b);
+    });
+    box.appendChild(seg);
+
     var out = el('p', 'terms-out', '');
     box.appendChild(out);
 
     function paint() {
+      CONTRACT_KINDS.forEach(function (k) {
+        kindEls[k].setAttribute('aria-pressed', model.ckinds.indexOf(k) >= 0 ? 'true' : 'false');
+      });
       RATE_CHIPS.forEach(function (k) {
         chipEls[k].setAttribute('aria-pressed', model.rate === k ? 'true' : 'false');
       });
       VAT_OPTS.forEach(function (v) {
         vatEls[v].setAttribute('aria-pressed', model.vat === v ? 'true' : 'false');
       });
-      var s = formatTerms(model.rate, model.vat, model.direct);
-      out.textContent = s ? '계약조건: ' + s : '요율·부가세·직접입력을 고르면 여기에 표시됩니다.';
+      var s = formatTerms(model.ckinds, model.rate, model.vat, model.direct);
+      out.textContent = s ? '계약조건: ' + s : '계약종류·요율·부가세·직접입력을 고르면 여기에 표시됩니다.';
       out.classList.toggle('is-empty', !s);
     }
     paint();
@@ -1428,12 +1597,11 @@
 
     wrap.appendChild(fieldInput('수임경로', { value: l.route, placeholder: '예: 영업(△△대병원)', onInput: function (v) { l.route = v; } }));
 
-    /* 접이식 상세 (기본 접힘) — Ⅱ. 영업 사건에서만 연락처 허용 */
+    /* 접이식 상세 (기본 접힘) — Ⅱ. 영업 사건에서만 연락처 허용 (지역·병원 칸은 없앴다) */
     var more = detailSummary();
-    var keys = ['contact', 'place', 'job', 'diag', 'note', 'req'];
+    var keys = ['contact', 'job', 'diag', 'note', 'req'];
     function cntLead() { paintMoreCount(more, l, keys); }
-    more._body.appendChild(fieldInput('연락처', { value: l.contact, optional: true, type: 'tel', placeholder: '예: 010-0000-0000', onInput: function (v) { l.contact = v; cntLead(); } }));
-    more._body.appendChild(fieldInput('지역·병원', { value: l.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { l.place = v; cntLead(); } }));
+    more._body.appendChild(fieldInput('연락처', { value: l.contact, optional: true, type: 'tel', format: 'phone', placeholder: '예: 010-0000-0000', onInput: function (v) { l.contact = v; cntLead(); } }));
     more._body.appendChild(fieldInput('직업력', { value: l.job, optional: true, placeholder: '예: 인테리어 목수 15년', onInput: function (v) { l.job = v; cntLead(); } }));
     more._body.appendChild(fieldInput('진단내용 및 의학적 소견', { value: l.diag, optional: true, placeholder: '예: 좌측 감각신경성 난청 · 청력 45dB', onInput: function (v) { l.diag = v; cntLead(); } }));
     more._body.appendChild(fieldInput('특이사항', { value: l.note, optional: true, placeholder: '예: 재상담 예정', onInput: function (v) { l.note = v; cntLead(); } }));
@@ -1549,10 +1717,147 @@
   }
 
   function leadHasContent(l) {
-    return !!(normSpace(l.victim) || normSpace(l.route) || normSpace(l.contact) || normSpace(l.place) || normSpace(l.job) || normSpace(l.diag) || normSpace(l.note) || normSpace(l.req));
+    return !!(normSpace(l.victim) || normSpace(l.route) || normSpace(l.contact) || normSpace(l.job) || normSpace(l.diag) || normSpace(l.note) || normSpace(l.req));
   }
   function underHasContent(u) {
     return !!(normSpace(u.victim) || normSpace(u.route) || normSpace(u.firstDate) || normSpace(u.job) || normSpace(u.diag) || normSpace(u.note) || normSpace(u.req));
+  }
+  function caseHasContent(c) {
+    return !!(normSpace(c.detail) || normSpace(c.direct) || normSpace(c.note) || normSpace(c.job) || normSpace(c.diag) || normSpace(c.req) || c.rate || c.vat || (c.ckinds && c.ckinds.length));
+  }
+
+  /* ---------- 1탭 프리필: [+ 다른 상병] · [→ 계약] · [→ 수치미달] ---------- */
+  function focusKindSelect(hostSel) {
+    var host = $(hostSel);
+    if (!host) return;
+    var row = host.lastElementChild;
+    if (!row) return;
+    var sel = row.querySelector('select');
+    if (!sel) return;
+    try { sel.scrollIntoView({ block: 'center' }); } catch (e) {}
+    try { sel.focus(); } catch (e) {}
+  }
+
+  function prefillContract(p) {
+    p = p || {};
+    switchTab('field');
+    switchSub('contract');
+    var d = state.draft;
+    var v = String(p.victim || '').trim();
+    var pristine = !normSpace(d.victim) && d.cases.length === 1 && !caseHasContent(d.cases[0]);
+    if (pristine) {
+      /* 비어 있는 첫 사건 칸을 그대로 쓴다 */
+    } else if (v && normSpace(d.victim) === v) {
+      d.cases.push(newCase());
+    } else {
+      d.cases = [newCase()];
+    }
+    d.victim = v;
+    var fv = $('#fVictim');
+    if (fv) fv.value = v;
+    var errV = $('#errVictim');
+    if (errV && v) { errV.hidden = true; errV.textContent = ''; }
+    var c = d.cases[d.cases.length - 1];
+    if (p.kind) c.kind = p.kind;
+    if (p.route && ROUTES[p.route]) c.route = p.route;
+    if (p.detail !== undefined) c.detail = String(p.detail || '');
+    if (p.job) c.job = p.job;
+    if (p.diag) c.diag = p.diag;
+    if (p.note) c.note = p.note;
+    if (p.req) c.req = p.req;
+    if (p.ckinds) c.ckinds = normKinds(p.ckinds);
+    renderCases();
+    updateDraftPreview();
+    focusKindSelect('#cases');
+  }
+
+  function prefillLead(p) {
+    p = p || {};
+    switchTab('field');
+    switchSub('lead');
+    var d = state.draft;
+    var fresh = !d.leads.length || d.leads.every(function (l) { return !leadHasContent(l); });
+    if (fresh) d.leads = [newLead()]; else d.leads.push(newLead());
+    var l = d.leads[d.leads.length - 1];
+    l.victim = String(p.victim || '');
+    if (p.kind) l.kind = p.kind;
+    l.route = String(p.route || '');
+    l.contact = formatPhone(String(p.contact || ''));
+    l.job = String(p.job || '');
+    if (p.diag) l.diag = p.diag;
+    if (p.note) l.note = p.note;
+    if (p.req) l.req = p.req;
+    renderLeads();
+    focusKindSelect('#leads');
+  }
+
+  function prefillUnder(p) {
+    p = p || {};
+    switchTab('field');
+    switchSub('under');
+    var d = state.draft;
+    var fresh = !d.unders.length || d.unders.every(function (u) { return !underHasContent(u); });
+    if (fresh) d.unders = [newUnder()]; else d.unders.push(newUnder());
+    var u = d.unders[d.unders.length - 1];
+    u.victim = String(p.victim || '');
+    if (p.kind) u.kind = p.kind;
+    u.route = String(p.route || '');
+    if (p.firstDate) u.firstDate = p.firstDate;
+    u.job = String(p.job || '');
+    if (p.diag) u.diag = p.diag;
+    if (p.note) u.note = p.note;
+    if (p.req) u.req = p.req;
+    renderUnders();
+    focusKindSelect('#unders');
+  }
+
+  /* 저장된 Ⅱ / Ⅲ / Ⅳ 카드의 [+ 다른 상병] */
+  function startAnother(type, o) {
+    if (type === 'contract') prefillContract(anotherFromEntry(o));
+    else if (type === 'lead') prefillLead(anotherFromLead(o));
+    else prefillUnder(anotherFromUnder(o));
+    announce('같은 재해자의 다른 상병을 추가합니다. 사건구분을 고르세요.');
+  }
+
+  /* 저장된 Ⅱ. 영업 사건 카드의 [→ 계약] · [→ 수치미달] */
+  function convertLead(l, to) {
+    if (to === 'contract') {
+      prefillContract(convertLeadToContract(l));
+      announce('Ⅱ. 영업 사건을 Ⅲ. 계약 사건으로 옮겼습니다. 계약조건을 고르고 저장하세요.');
+    } else {
+      prefillUnder(convertLeadToUnder(l));
+      announce('Ⅱ. 영업 사건을 Ⅳ. 수치미달로 옮겼습니다. 저장하세요.');
+    }
+  }
+
+  /* 저장 직후 빠른 다음 동작 버튼 */
+  function fillSaveActions(batch, leadBatch, underBatch) {
+    var box = $('#saveActions');
+    if (!box) return;
+    box.textContent = '';
+    var items = [];
+    if (state.sub === 'contract' && batch.length) {
+      var lastC = batch[batch.length - 1];
+      items.push({ label: '+ 다른 상병', fn: function () { startAnother('contract', lastC); } });
+    }
+    if (state.sub === 'lead' && leadBatch.length) {
+      var lastL = leadBatch[leadBatch.length - 1];
+      items.push({ label: '+ 다른 상병', fn: function () { startAnother('lead', lastL); } });
+      items.push({ label: '→ 계약', fn: function () { convertLead(lastL, 'contract'); } });
+      items.push({ label: '→ 수치미달', fn: function () { convertLead(lastL, 'under'); } });
+    }
+    if (state.sub === 'under' && underBatch.length) {
+      var lastU = underBatch[underBatch.length - 1];
+      items.push({ label: '+ 다른 상병', fn: function () { startAnother('under', lastU); } });
+    }
+    if (!items.length) { box.hidden = true; return; }
+    items.forEach(function (it) {
+      var b = el('button', 'chip', it.label);
+      b.type = 'button';
+      b.addEventListener('click', it.fn);
+      box.appendChild(b);
+    });
+    box.hidden = false;
   }
 
   function onSave(fromClose) {
@@ -1565,15 +1870,15 @@
       am: $('#fSchAm').value, pm: $('#fSchPm').value, note: $('#fSchNote').value
     };
     clearErrs();
+    var sa0 = $('#saveActions');
+    if (sa0) { sa0.hidden = true; sa0.textContent = ''; }
 
     var staff = state.draft.staff.trim();
     var victim = state.draft.victim.trim();
     var date = state.draft.date;
     var branch = state.draft.branch;
 
-    var caseHasContent = state.draft.cases.some(function (c) {
-      return !!(normSpace(c.detail) || normSpace(c.direct) || normSpace(c.note) || normSpace(c.job) || normSpace(c.diag) || normSpace(c.req) || c.rate || c.vat);
-    });
+    var caseHas = state.draft.cases.some(caseHasContent);
 
     var leadRows = state.draft.leads.filter(leadHasContent);
     var underRows = state.draft.unders.filter(underHasContent);
@@ -1591,7 +1896,7 @@
     var nothing = !hasContract && !hasSched && !hadSched && !leadRows.length && !underRows.length;
 
     /* 오류는 해당 입력이 있는 탭·구분으로 이동해서 보여 준다 */
-    if (!staff || missingLead || missingUnder || (!victim && caseHasContent) || nothing) {
+    if (!staff || missingLead || missingUnder || (!victim && caseHas) || nothing) {
       if (missingLead) {
         switchTab('field'); switchSub('lead');
         showFormErr('Ⅱ. 영업 사건 ' + (missingLead === 1 ? '한 건' : missingLead + '건') + '에 재해자명이 비어 있습니다.');
@@ -1602,7 +1907,7 @@
         switchTab('field');
         setErr('errStaff', '담당자 이름을 입력해 주세요.');
         if (fStaff.focus) fStaff.focus();
-      } else if (!victim && caseHasContent) {
+      } else if (!victim && caseHas) {
         switchTab('field'); switchSub('contract');
         setErr('errVictim', 'Ⅲ. 계약 사건의 재해자명을 입력해 주세요.');
         if (fVictim.focus) fVictim.focus();
@@ -1639,7 +1944,7 @@
         return normalizeEntry({
           id: id, date: date, branch: branch, staff: staff, victim: victim,
           kind: c.kind, route: c.route, detail: c.detail,
-          rate: c.rate, vat: c.vat, direct: c.direct, contract: formatTerms(c.rate, c.vat, c.direct),
+          ckinds: normKinds(c.ckinds), rate: c.rate, vat: c.vat, direct: c.direct, contract: formatTerms(c.ckinds, c.rate, c.vat, c.direct),
           job: c.job, diag: c.diag, note: c.note, req: c.req,
           cancelled: false, prevRoute: null, sample: false, createdAt: now + i
         });
@@ -1651,8 +1956,8 @@
     var leadBatch = leadRows.map(function (l, i) {
       return normalizeLead({
         id: 'l' + now.toString(36) + '-' + i + Math.random().toString(36).slice(2, 6), date: date, branch: branch, staff: staff,
-        victim: normSpace(l.victim), kind: l.kind, route: normSpace(l.route), contact: normSpace(l.contact),
-        place: normSpace(l.place), job: normSpace(l.job), diag: normSpace(l.diag), note: normSpace(l.note), req: normSpace(l.req),
+        victim: normSpace(l.victim), kind: l.kind, route: normSpace(l.route), contact: formatPhone(normSpace(l.contact)),
+        job: normSpace(l.job), diag: normSpace(l.diag), note: normSpace(l.note), req: normSpace(l.req),
         sample: false, createdAt: now + i
       });
     });
@@ -1708,6 +2013,7 @@
       }
       announce('저장했습니다.');
     }
+    fillSaveActions(batch, leadBatch, underBatch);
   }
 
   /* ---------- summary ---------- */
@@ -1899,6 +2205,13 @@
     } else {
       var acts = el('div', 'item-actions');
 
+      var anotherBtn = el('button', 'chip');
+      anotherBtn.type = 'button';
+      anotherBtn.textContent = '+ 다른 상병';
+      anotherBtn.setAttribute('aria-label', 'Ⅲ. 계약 사건 ' + e.victim + ' 다른 상병 추가');
+      anotherBtn.addEventListener('click', function () { startAnother('contract', e); });
+      acts.appendChild(anotherBtn);
+
       var editBtn = el('button', 'chip');
       editBtn.type = 'button';
       editBtn.appendChild(svgUse('pencil'));
@@ -1957,8 +2270,7 @@
     function paintExtra() {
       var parts = [];
       if (type === 'lead' && o.route) parts.push('수임경로: ' + o.route);
-      if (type === 'lead' && o.contact) parts.push('연락처: ' + o.contact);
-      if (type === 'lead' && o.place) parts.push('지역·병원: ' + o.place);
+      if (type === 'lead' && o.contact) parts.push('연락처: ' + formatPhone(o.contact));
       if (type === 'under' && o.route) parts.push('영업경로: ' + o.route);
       if (type === 'under' && o.firstDate) parts.push('초진일: ' + o.firstDate);
       if (o.job) parts.push('직업력: ' + o.job);
@@ -1990,6 +2302,31 @@
       item.appendChild(conf);
     } else {
       var acts = el('div', 'item-actions');
+
+      var anotherBtn = el('button', 'chip');
+      anotherBtn.type = 'button';
+      anotherBtn.textContent = '+ 다른 상병';
+      anotherBtn.setAttribute('aria-label', (type === 'lead' ? 'Ⅱ. 영업 사건 ' : 'Ⅳ. 수치미달 ') + o.victim + ' 다른 상병 추가');
+      anotherBtn.addEventListener('click', function () { startAnother(type, o); });
+      acts.appendChild(anotherBtn);
+
+      /* Ⅱ. 영업 사건 → 같은 날 Ⅲ. 계약 / Ⅳ. 수치미달로 1탭 전환 */
+      if (type === 'lead') {
+        var toContractBtn = el('button', 'chip');
+        toContractBtn.type = 'button';
+        toContractBtn.textContent = '→ 계약';
+        toContractBtn.setAttribute('aria-label', 'Ⅱ. 영업 사건 ' + o.victim + ' 을 Ⅲ. 계약 사건으로 전환');
+        toContractBtn.addEventListener('click', function () { convertLead(o, 'contract'); });
+        acts.appendChild(toContractBtn);
+
+        var toUnderBtn = el('button', 'chip');
+        toUnderBtn.type = 'button';
+        toUnderBtn.textContent = '→ 수치미달';
+        toUnderBtn.setAttribute('aria-label', 'Ⅱ. 영업 사건 ' + o.victim + ' 을 Ⅳ. 수치미달로 전환');
+        toUnderBtn.addEventListener('click', function () { convertLead(o, 'under'); });
+        acts.appendChild(toUnderBtn);
+      }
+
       var editBtn = el('button', 'chip');
       editBtn.type = 'button';
       editBtn.appendChild(svgUse('pencil'));
@@ -2039,12 +2376,11 @@
     }
 
     var more = detailSummary();
-    var keys = (type === 'lead') ? ['contact', 'place', 'job', 'diag', 'note', 'req'] : ['firstDate', 'job', 'diag', 'note', 'req'];
+    var keys = (type === 'lead') ? ['contact', 'job', 'diag', 'note', 'req'] : ['firstDate', 'job', 'diag', 'note', 'req'];
     if (keys.some(function (k) { return !!normSpace(o[k]); })) more.open = true;
     function cntMini() { paintMoreCount(more, o, keys); }
     if (type === 'lead') {
-      more._body.appendChild(fieldInput('연락처', { value: o.contact, optional: true, type: 'tel', placeholder: '예: 010-0000-0000', onInput: function (v) { o.contact = v; live(); cntMini(); } }));
-      more._body.appendChild(fieldInput('지역·병원', { value: o.place, optional: true, placeholder: '예: △△대병원', onInput: function (v) { o.place = v; live(); cntMini(); } }));
+      more._body.appendChild(fieldInput('연락처', { value: o.contact, optional: true, type: 'tel', format: 'phone', placeholder: '예: 010-0000-0000', onInput: function (v) { o.contact = v; live(); cntMini(); } }));
     } else {
       more._body.appendChild(fieldInput('초진일', { type: 'date', value: o.firstDate, optional: true, onInput: function (v) { if (v) { o.firstDate = v; live(); cntMini(); } } }));
     }
@@ -2317,6 +2653,14 @@
     catch (e) { return unescape(encodeURIComponent(s)).length; }
   }
 
+  /* 텔레그램으로 보낼 수 있는 상태인가 — Ⅲ. 계약이 0건이어도 Ⅰ·Ⅱ·Ⅳ가 있으면 보낸다 */
+  function telegramBlockReason(info) {
+    var sch = info.schedule || null;
+    var hasSched = !!(sch && (sch.am || sch.pm || sch.note));
+    var hasAny = !!(info.contracts.length || info.leads.length || info.under.length || hasSched);
+    return hasAny ? '' : '텔레그램으로 보낼 Ⅰ~Ⅳ 내용이 없습니다. 먼저 저장해 주세요.';
+  }
+
   function telegramPayload(info) {
     var entries = info.contracts.map(function (e) {
       return {
@@ -2329,30 +2673,48 @@
       };
     });
     var payload = {
-      v: 2, type: 'contract_entry', sentAt: new Date().toISOString(),
+      v: 2, type: 'contract_entry', sentAt: new Date().toISOString(), date: info.date || '',
       initData: TG ? TG.initData : '',
       entries: entries,
       contracts: entries,
       schedule: info.schedule ? { am: info.schedule.am || '', pm: info.schedule.pm || '', note: info.schedule.note || '' } : null,
-      salesLeads: info.leads.map(function (l) { return { id: l.id, victim: l.victim, kind: l.kind, route: l.route || '', contact: l.contact || '', place: l.place, job: l.job || '', diag: l.diag || '', note: l.note, req: l.req || '' }; }),
-      underThreshold: info.under.map(function (u) { return { id: u.id, victim: u.victim, kind: u.kind, route: u.route || '', firstDate: u.firstDate || '', job: u.job || '', diag: u.diag || '', note: u.note, req: u.req || '' }; }),
+      salesLeads: info.leads.map(function (l) { return { id: l.id, victim: l.victim, kind: l.kind, route: l.route || '', contact: l.contact || '', job: l.job || '', diag: l.diag || '', note: l.note, req: l.req || '' }; }),
+      underThreshold: info.under.map(function (u) { return { id: u.id, date: u.date || '', victim: u.victim, kind: u.kind, route: u.route || '', firstDate: u.firstDate || '', job: u.job || '', diag: u.diag || '', note: u.note, req: u.req || '' }; }),
       report: buildReport(info),
       tsv: buildTsv(info.contracts)
     };
     var s = JSON.stringify(payload);
     /* 4KB 한도: 봇이 쓰는 entries(계약)를 끝까지 지키고, 계산된 글(TSV·보고문)을 먼저 떼어 낸 뒤
-       일정·영업·미달 같은 입력 데이터를 뗀다. */
+       일정·영업·미달 같은 입력 데이터를 뗀다.
+       Ⅲ. 계약이 0건인 날에는 Ⅳ. 수치미달 → Ⅱ. 영업 사건 → Ⅰ. 영업일정 순으로 지킨다. */
     if (byteLen(s) > 4000) { delete payload.tsv; payload.truncated = true; s = JSON.stringify(payload); }
     if (byteLen(s) > 4000) { delete payload.report; payload.truncated = true; s = JSON.stringify(payload); }
-    if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
-    if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
-    if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
-    while (byteLen(s) > 4000 && payload.entries.length > 1) {
-      payload.entries.pop();
-      payload.truncated = true;
-      s = JSON.stringify(payload);
+    if (payload.entries.length) {
+      if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > 4000 && payload.entries.length > 1) {
+        payload.entries.pop();
+        payload.truncated = true;
+        s = JSON.stringify(payload);
+      }
+      if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
+    } else {
+      if (byteLen(s) > 4000) { delete payload.schedule; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > 4000 && payload.salesLeads.length > 1) {
+        payload.salesLeads.pop();
+        payload.truncated = true;
+        s = JSON.stringify(payload);
+      }
+      if (byteLen(s) > 4000) { delete payload.salesLeads; payload.truncated = true; s = JSON.stringify(payload); }
+      while (byteLen(s) > 4000 && payload.underThreshold.length > 1) {
+        payload.underThreshold.pop();
+        payload.truncated = true;
+        s = JSON.stringify(payload);
+      }
+      if (byteLen(s) > 4000) { delete payload.underThreshold; payload.truncated = true; s = JSON.stringify(payload); }
+      if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
     }
-    if (byteLen(s) > 4000) { delete payload.contracts; payload.truncated = true; s = JSON.stringify(payload); }
     return byteLen(s) <= 4000 ? s : null;
   }
 
@@ -2360,9 +2722,10 @@
     if (!tgSendAvailable()) return;
     var info = outputReportInfo();
     var note = $('#tgSendNote');
-    if (!info.contracts.length) {
-      announce('텔레그램으로 보낼 Ⅲ. 계약 사건이 없습니다.');
-      if (note) { note.hidden = false; note.textContent = '텔레그램 전송은 Ⅲ. 계약 사건이 있을 때만 됩니다. 일정·영업 사건만 있으면 [복사] 버튼을 이용해 주세요.'; }
+    var blocked = telegramBlockReason(info);
+    if (blocked) {
+      announce(blocked);
+      if (note) { note.hidden = false; note.textContent = blocked; }
       return;
     }
     var payload = telegramPayload(info);
