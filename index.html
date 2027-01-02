@@ -2394,6 +2394,13 @@
     $('#tabClose').setAttribute('aria-selected', isField ? 'false' : 'true');
     $('#panelField').hidden = !isField;
     $('#panelClose').hidden = isField;
+    /* 숨은 동안에는 높이를 잴 수 없어 글 상자가 한 줄로 남으므로, 보이는 순간 다시 그린다 */
+    if (!isField) {
+      renderSummary();
+      renderTodayPreview();
+      renderList();
+      renderOutput();
+    }
   }
 
   /* 탭 1 내부 1탭 전환: Ⅱ 영업 사건 / Ⅲ 계약 사건(기본) / Ⅳ 수치미달 */
